@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const html = fs.readFileSync(path.join(__dirname, "..", "u2checking.html"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 function section(start, end) {
   return html.slice(html.indexOf(start), html.indexOf(end));
 }
@@ -81,9 +81,14 @@ test("page image fills the viewport without hiding checklist controls", async ()
   assert.equal(attributes["aria-label"], "Enlarge page image");
   assert.equal(splitClasses.has("image-expanded"), false);
 
-  const rendered = { innerHTML: "", querySelectorAll: () => [] };
+  let pageId = "page";
+  const rendered = {
+    innerHTML: "", querySelectorAll: () => [],
+    querySelector: selector => selector === ".split.image-expanded" && rendered.innerHTML.includes('class="split image-expanded"')
+      ? { dataset: { page: "page" } } : null,
+  };
   const renderContext = vm.createContext({
-    $: () => rendered, patchMarkup, P: () => ({ id: "page", label: "Page", image_path: "page.webp" }),
+    $: () => rendered, patchMarkup, P: () => ({ id: pageId, label: "Page", image_path: "page.webp" }),
     its: () => [{ id: "item", text: "Point", done: false }], stat: () => ({ d: 0, n: 1, pc: 0 }),
     commentCounts: () => new Map(), filter: "all", pendingChecks: new Map(),
     commentIcon: "<svg></svg>", commentLabel: () => "Open comments", checkStatus: () => "",
@@ -94,8 +99,16 @@ test("page image fills the viewport without hiding checklist controls", async ()
   assert.match(rendered.innerHTML, /class="image-toggle" id="shotToggle"[^>]*aria-expanded="false"/);
   assert.match(rendered.innerHTML, /<input type="checkbox" data-c=/);
   assert.match(rendered.innerHTML, /class="ib[^"]*" data-th=/);
-  assert.match(rendered.innerHTML, /<div class="split">[\s\S]*class="image-toggle"[\s\S]*type="checkbox"[\s\S]*data-th=/);
+  assert.match(rendered.innerHTML, /<div class="split" data-page="page">[\s\S]*class="image-toggle"[\s\S]*type="checkbox"[\s\S]*data-th=/);
   assert.match(rendered.innerHTML, /class="btn image-view-close" id="imageViewClose"/);
+  rendered.innerHTML = rendered.innerHTML.replace('class="split" data-page=', 'class="split image-expanded" data-page=');
+  renderContext.renderMain();
+  assert.match(rendered.innerHTML, /class="split image-expanded" data-page="page"/);
+  assert.match(rendered.innerHTML, /aria-expanded="true" aria-label="Close enlarged image view"/);
+  pageId = "another-page";
+  renderContext.renderMain();
+  assert.match(rendered.innerHTML, /class="split" data-page="another-page"/);
+  assert.match(rendered.innerHTML, /aria-expanded="false" aria-label="Enlarge page image"/);
   assert.match(html, /\.split\.image-expanded\{position:fixed;inset:0;/);
   assert.match(html, /@keyframes image-slide-in-left/);
   assert.match(html, /@keyframes image-slide-in-right/);

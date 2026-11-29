@@ -1518,11 +1518,12 @@ function replyDescription(note,thread){
 function renderMain(){
  const p=P(),m=$("main");
  if(!p){patchMarkup(m,'<button class="btn mobile-back" id="mobileBack">← Pages</button><div class="panel empty"><div style="font-size:40px">🗂️</div><p>No pages yet.</p></div>');return}
+ const imageExpanded=m.querySelector(".split.image-expanded")?.dataset.page===String(p.id);
  const A=its(p.id),s=stat(p),counts=commentCounts();
  const list=A.map((it,i)=>({it,i})).filter(({it})=>filter==="all"||(filter==="open"?!it.done:it.done));
  patchMarkup(m,'<button class="btn mobile-back" id="mobileBack">← Pages</button> <button class="btn mobile-back" id="bGallery">▦ Gallery</button><div class="panel"><div class="ph"><div><h2 dir="auto">'+esc(p.label||"Untitled")+'</h2><small id="pageProgress" style="color:var(--mute)">'+s.d+' of '+s.n+' done · '+s.pc+'%</small></div>'+
  '<div class="tools"><button class="btn" id="bShare">↗ Share</button><button class="btn" id="bPrint">🖨 Print</button><button class="btn" id="bEdit">✎ Edit</button><button class="btn danger" id="bDel">🗑</button></div></div>'+
- '<div class="split">'+(p.image_path?'<div><button class="image-toggle" id="shotToggle" type="button" aria-expanded="false" aria-label="Enlarge page image"><img class="shot" data-p="'+esc(p.image_path)+'" alt=""></button></div>':'<div class="empty">No image</div>')+
+ '<div class="split'+(imageExpanded?" image-expanded":"")+'" data-page="'+esc(p.id)+'">'+(p.image_path?'<div><button class="image-toggle" id="shotToggle" type="button" aria-expanded="'+imageExpanded+'" aria-label="'+(imageExpanded?"Close enlarged image view":"Enlarge page image")+'"><img class="shot" data-p="'+esc(p.image_path)+'" alt=""></button></div>':'<div class="empty">No image</div>')+
  '<div><div class="chips">'+["all","open","done"].map(f=>'<button class="chip'+(filter===f?" on":"")+'" data-f="'+f+'">'+f[0].toUpperCase()+f.slice(1)+'</button>').join("")+'</div><div>'+
  (list.map(({it,i})=>{const c=counts.get(it.id)||0;
   return '<div class="it'+(it.done?" done":"")+'" data-item-row="'+esc(it.id)+'"><div class="ir"><span class="n">'+(i+1)+'</span><input type="checkbox" data-c="'+it.id+'" aria-label="Mark point '+(i+1)+' as checked"'+(it.done?" checked":"")+(pendingChecks.has(it.id)?" disabled":"")+'><textarea rows="1" dir="auto" data-t="'+it.id+'">'+esc(it.text)+'</textarea>'+
