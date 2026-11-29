@@ -493,7 +493,7 @@ async function enter(u){
  const refreshView=restoreRefreshView(u.id);
  if(refreshView){cur=refreshView.page;filter=refreshView.filter;$("q").value=refreshView.search}
  $("adminActions").hidden=!isAdmin;$("auth").style.display="none";$("app").style.display="";
- loadNotifications();await loadAll();draw(true);
+ loadNotifications();await loadAll();lastSync=Date.now();draw(true);
  if(refreshView){
   if(mobile.matches&&refreshView.mobileDetail&&cur)showMobileDetail(cur);
   $("main").scrollTop=refreshView.mainScroll;$("plist").scrollTop=refreshView.listScroll;window.scrollTo(0,refreshView.windowScroll)
@@ -501,8 +501,8 @@ async function enter(u){
  signedOut=false;connectLive();
 }
 /* realtime connection that heals itself */
-const fallbackSyncInterval=5*60*1000;
-let signedOut=false,reconnectT=null,reconnectTries=0,lastSync=Date.now();
+const fallbackSyncInterval=30*60*1000,wakeSyncAfterHidden=5*60*1000,offlineSyncInterval=5*60*1000;
+let signedOut=false,reconnectT=null,reconnectTries=0,lastSync=Date.now(),hiddenAt=0;
 function connectLive(){
  clearTimeout(reconnectT);reconnectT=null;
  if(signedOut||!me)return;
@@ -515,20 +515,21 @@ function connectLive(){
   $("live").textContent=ok?"● Live":"Reconnecting…";
   presenceEpoch++;presenceConnected=ok;presenceReady=false;presenceError=s==="CHANNEL_ERROR"||s==="TIMED_OUT";presenceRunning=false;presenceSent="";
   clearTimeout(presenceRetry);presenceRetry=null;renderPresence();
-  if(ok){reconnectTries=0;publishPresence();scheduleSync({table:"all"});checkRefreshRevision().catch(reportRefreshError)}
+  if(ok){reconnectTries=0;publishPresence();if(Date.now()-lastSync>20000)scheduleSync({table:"all"});checkRefreshRevision().catch(reportRefreshError)}
   else if(!reconnectT)reconnectT=setTimeout(connectLive,Math.min(15000,1000*2**reconnectTries++));
  });
 }
 function wake(){
  if(!me||signedOut||document.hidden)return;
- if(!presenceConnected)connectLive();
- else if(Date.now()-lastSync>fallbackSyncInterval){scheduleSync({table:"all"});checkRefreshRevision().catch(reportRefreshError)}
+ if(!presenceConnected){connectLive();return}
+ const away=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;
+ if(away>wakeSyncAfterHidden||Date.now()-lastSync>fallbackSyncInterval){scheduleSync({table:"all"});checkRefreshRevision().catch(reportRefreshError)}
 }
-document.addEventListener("visibilitychange",wake);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)hiddenAt=Date.now();else wake()});
 window.addEventListener("online",()=>{reconnectTries=0;if(me&&!signedOut)connectLive()});
 window.addEventListener("focus",wake);
 // Reconcile periodically in case the socket silently stalls.
-setInterval(()=>{if(me&&!signedOut&&!document.hidden&&Date.now()-lastSync>fallbackSyncInterval){
+setInterval(()=>{if(me&&!signedOut&&!document.hidden&&Date.now()-lastSync>(presenceConnected?fallbackSyncInterval:offlineSyncInterval)){
  scheduleSync({table:"all"});checkRefreshRevision().catch(reportRefreshError)
 }},30000);
 sb.auth.getSession().then(({data})=>data.session?enter(data.session.user):showAuth());
@@ -681,6 +682,7 @@ function applyRealtime(change){
   draw();return true;
  }
  if(table==="notes"){
+  if(eventType==="DELETE"&&row&&row.id!=null)notificationPreviews.delete(String(row.id));
   if(!hasFields(row,eventType==="DELETE"?["id"]:noteColumns.split(","))||row.id==null)return false;
   if(activeLoads.has("pageCounts"))queueSync("pageCounts");
   if(!pageCommentIds)queueSync("pageCounts");
@@ -841,6 +843,8 @@ async function loadPageCommentCounts(){
  pageCommentCounts=counts;pageCommentIds=ids;pageCommentCountsError=false;
 }
 async function loadNotifications(){return trackedLoad("tracker_notifications",loadNotificationsData())}
+const notificationPreviews=new Map();
+const commentPreviewText=note=>note.body||((note.voice_path||(note.attachments||[]).length)?"Voice or attachment comment":"No text comment");
 async function loadNotificationsData(){
  const version=++notificationsVersion;
  let data,error;
@@ -850,15 +854,13 @@ async function loadNotificationsData(){
   if(!error&&data.length){
    const noteIds=[...new Set(data.map(n=>n.note_id).filter(id=>id!=null&&id!=="").map(String))];
    if(noteIds.length){
-    const comments=await sb.from("notes").select("id,body,voice_path,attachments").in("id",noteIds);
-    if(comments.error)error=comments.error;
-    else{
-     const byId=new Map((comments.data||[]).map(note=>[String(note.id),note]));
-     data=data.map(n=>{
-      const note=byId.get(String(n.note_id));
-      return {...n,comment_preview:note?(note.body||((note.voice_path||(note.attachments||[]).length)?"Voice or attachment comment":"No text comment")):"Comment unavailable"};
-     });
+    const missing=noteIds.filter(id=>!notificationPreviews.has(id));
+    for(let start=0;start<missing.length;start+=100){
+     const comments=await sb.from("notes").select("id,body,voice_path,attachments").in("id",missing.slice(start,start+100));
+     if(comments.error){error=comments.error;break}
+     for(const note of comments.data||[])notificationPreviews.set(String(note.id),commentPreviewText(note));
     }
+    if(!error)data=data.map(n=>({...n,comment_preview:notificationPreviews.get(String(n.note_id))||"Comment unavailable"}));
    }
   }
  }
@@ -885,7 +887,8 @@ async function loadNotificationPreview(row){
   if(result.error)throw result.error;
   const current=notifications.find(n=>sameId(n.id,row.id));if(!current)return;
   const note=result.data;
-  current.comment_preview=note?(note.body||((note.voice_path||(note.attachments||[]).length)?"Voice or attachment comment":"No text comment")):"Comment unavailable";
+  if(note)notificationPreviews.set(String(note.id),commentPreviewText(note));
+  current.comment_preview=note?commentPreviewText(note):"Comment unavailable";
   renderNotifications();
  }catch(er){toast("Couldn’t load notification comment: "+er.message)}
 }
@@ -979,7 +982,7 @@ async function openNotification(id){
 }
 let mediaCacheKey="";
 const imageBlobCache=new Map(),imageObjectUrls=new Map(),thumbnailPending=new Map(),thumbnailUnavailable=new Set();
-let imageCacheDbPromise=null,imageCacheUser="",thumbnailWarningShown=false,thumbnailObserver=null,thumbnailFallbackInstalled=false;
+let blobImageObserver=null,imageCacheDbPromise=null,imageCacheUser="",thumbnailWarningShown=false,thumbnailObserver=null,thumbnailFallbackInstalled=false;
 const imageCacheLimit=64*1024*1024;
 function restoreMediaUrls(userId){
  imageCacheUser=String(userId);
@@ -1008,6 +1011,7 @@ function clearMediaUrls(){
  for(const objectUrl of imageObjectUrls.values())URL.revokeObjectURL(objectUrl);
  imageObjectUrls.clear();imageBlobCache.clear();imageCacheUser="";
  if(thumbnailObserver)thumbnailObserver.disconnect();thumbnailObserver=null;thumbnailFallbackInstalled=false;
+ if(blobImageObserver)blobImageObserver.disconnect();blobImageObserver=null;
  thumbnailPending.clear();thumbnailUnavailable.clear();thumbnailWarningShown=false;
 }
 function openImageCache(){
@@ -1108,14 +1112,6 @@ function signMediaPaths(paths){
 function watchImageCache(image){
  if(typeof image.addEventListener!=="function"||image._trackerImageCacheWatching)return;
  image._trackerImageCacheWatching=true;
- image.addEventListener("load",()=>{
-  const path=image.dataset.p,entry=urlC[path];
-  if(!path||!entry||!imageCacheUser||String(image.currentSrc||image.src||"").startsWith("blob:"))return;
-  fetch(entry.u,{cache:"force-cache"}).then(response=>{
-   if(!response.ok)throw new Error("HTTP "+response.status);
-   return response.blob();
-  }).then(blob=>cacheImage(path,blob)).catch(error=>console.warn("Couldn’t cache image locally:",error));
- });
  if(image.dataset.original)image.addEventListener("error",()=>{
   if(!image.isConnected)return;
   forgetCachedImage(pageThumbnailStoragePath(image.dataset.original))
@@ -1147,6 +1143,26 @@ function observePageThumbnail(image){
  }
  if(pageThumbnailNearViewport(image))repairPageThumbnail(image);
 }
+/* Download each image exactly once: bytes -> IndexedDB -> blob: URL (no second request for the same file) */
+function loadBlobImage(image){
+ const path=image.dataset.p;
+ if(!path||image._blobLoading)return Promise.resolve();
+ image._blobLoading=true;
+ return fetchImageBlob(path).then(blob=>{
+  if(image.isConnected&&image.dataset.p===path)image.setAttribute("src",cachedImageUrl(path,blob));
+ }).catch(async error=>{
+  console.warn("Couldn’t load image as a blob, using the direct link:",error);
+  try{await signMediaPaths([path]);const entry=urlC[path];if(entry&&image.isConnected)image.setAttribute("src",entry.u)}
+  catch(fallbackError){toast("Couldn’t load image: "+fallbackError.message)}
+ }).finally(()=>{delete image._blobLoading});
+}
+function observeBlobImage(image){
+ if(typeof IntersectionObserver!=="function"){loadBlobImage(image);return}
+ if(!blobImageObserver)blobImageObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{
+  if(entry.isIntersecting){blobImageObserver.unobserve(entry.target);loadBlobImage(entry.target)}
+ }),{rootMargin:"200px"});
+ blobImageObserver.observe(image);
+}
 async function hydrate(){
  const els=[...document.querySelectorAll("[data-p]")];
  const cachedImages=new Set(),images=els.filter(e=>e.tagName==="IMG"&&!loadedImage(e));
@@ -1158,6 +1174,10 @@ async function hydrate(){
   }catch(error){console.warn("Couldn’t read cached image:",error)}
  }));
  images.filter(image=>image.isConnected&&image.dataset.original&&!cachedImages.has(image)).forEach(observePageThumbnail);
+ const blobImages=new Set(images.filter(image=>image.isConnected&&!image.dataset.original&&!cachedImages.has(image)));
+ const printLoads=[];
+ blobImages.forEach(image=>{if(image.closest("#printArea"))printLoads.push(loadBlobImage(image));else observeBlobImage(image)});
+ await Promise.all(printLoads);
  const need=[...new Set(els.filter(e=>!(e.tagName==="IMG"&&e.dataset.original)&&!loadedImage(e)&&!cachedImages.has(e)).map(e=>e.dataset.p).filter(path=>path&&(!urlC[path]||urlC[path].t<Date.now())))];
  let error=null;
  if(need.length)try{await signMediaPaths(need)}catch(er){error=er}
@@ -1165,7 +1185,7 @@ async function hydrate(){
  els.filter(e=>e.isConnected&&e.tagName==="AUDIO"&&(!urlC[e.dataset.p]||error)).forEach(e=>showVoiceError(e,error?"Couldn’t load this voice note: "+error.message:"Couldn’t load this voice note. Check your access and connection."));
  els.forEach(e=>{
   const c=urlC[e.dataset.p];
-  if(!e.isConnected||!c||loadedImage(e)||cachedImages.has(e))return;
+  if(!e.isConnected||!c||loadedImage(e)||cachedImages.has(e)||blobImages.has(e))return;
   const k=e.tagName==="A"?"href":"src";
   if(e.getAttribute(k)!==c.u)e.setAttribute(k,c.u);
   if(e.tagName==="AUDIO"&&e.nextElementSibling?.classList.contains("voice-error"))e.nextElementSibling.remove();
@@ -1181,7 +1201,7 @@ async function rmFiles(paths){
  paths=paths.filter(Boolean);if(!paths.length)return;
  const{error}=await sb.storage.from(B).remove(paths);if(error)throw error;
 }
-const notePaths=ns=>ns.flatMap(n=>[n.voice_path,...(n.attachments||[]).map(a=>a.path)]);
+const notePaths=ns=>ns.flatMap(n=>[n.voice_path,...(n.attachments||[]).flatMap(a=>/^image\//.test(a.type)?[a.path,pageThumbnailStoragePath(a.path)]:[a.path])]);
 
 /* ---------- parse + image ---------- */
 function parse(text){
@@ -1334,11 +1354,10 @@ async function repairPageThumbnail(image){
   try{blob=await pending}finally{if(thumbnailPending.get(source)===pending)thumbnailPending.delete(source)}
   if(blob){image.setAttribute("src",cachedImageUrl(pageThumbnailStoragePath(source),blob));return}
   thumbnailUnavailable.add(source);image.dataset.p=source;delete image.dataset.original;
-  await signMediaPaths([source]);if(urlC[source])image.setAttribute("src",urlC[source].u);
+  await loadBlobImage(image);
  }catch(error){
   thumbnailUnavailable.add(source);image.dataset.p=source;delete image.dataset.original;
-  try{await signMediaPaths([source]);if(urlC[source])image.setAttribute("src",urlC[source].u)}
-  catch(fallbackError){toast("Couldn’t load page image: "+fallbackError.message)}
+  await loadBlobImage(image);
   if(!thumbnailWarningShown){thumbnailWarningShown=true;toast("Couldn’t create a page thumbnail: "+error.message)}
  }finally{delete image._thumbRepairing}
 }
@@ -1501,12 +1520,17 @@ function renderCommentThread(scrollToLatest=false){
   '<div class="nt-head"><strong dir="auto">'+esc(nm(n.author))+'</strong></div>'+
   (n.reply_to?'<small class="nt-reply">'+esc(replyDescription(n,L))+'</small>':'')+(n.body?'<div class="nt-body" dir="auto">'+renderMentionText(n.body)+'</div>':'')+
   (n.voice_path?'<audio controls preload="none" aria-label="Play voice note" data-p="'+esc(n.voice_path)+'"></audio>':'')+
-  ((n.attachments||[]).length?'<div class="fl">'+n.attachments.map(f=>/^image\//.test(f.type)?'<a data-p="'+esc(f.path)+'" target="_blank" rel="noopener"><img data-p="'+esc(f.path)+'" loading="lazy" decoding="async" alt="'+esc(f.name||"Attached image")+'"></a>':/^audio\//.test(f.type)?'<audio controls preload="none" aria-label="'+esc(f.name||"Play voice note")+'" data-p="'+esc(f.path)+'"></audio>':'<a data-p="'+esc(f.path)+'" target="_blank" rel="noopener">📄 '+esc(f.name)+'</a>').join("")+'</div>':'')+
+  ((n.attachments||[]).length?'<div class="fl">'+n.attachments.map(f=>/^image\//.test(f.type)?attachmentImage(f):/^audio\//.test(f.type)?'<audio controls preload="none" aria-label="'+esc(f.name||"Play voice note")+'" data-p="'+esc(f.path)+'"></audio>':'<a data-p="'+esc(f.path)+'" target="_blank" rel="noopener">📄 '+esc(f.name)+'</a>').join("")+'</div>':'')+
   '<div class="nt-foot">'+(canReplyToTaggedComment(n)?'<button class="nt-action" type="button" data-reply="'+esc(n.id)+'"'+(!notificationsReady||commentSending?' disabled':'')+'>Reply</button>':'')+
   ((mine||isAdmin)?'<a class="nt-action" href="#" data-dn="'+esc(n.id)+'">Delete</a>':'')+
   '<time>'+esc(new Date(n.created_at).toLocaleString([], {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))+'</time></div></div>';
  }).join("")||'<div class="chat-empty">No messages yet.</div>');
  if(scrollToLatest||atBottom)thread.scrollTop=thread.scrollHeight;
+}
+function attachmentImage(f){
+ const wantsThumb=f.thumb===true||(f.thumb===undefined&&/^image\/(jpeg|webp|png)$/.test(f.type));
+ const thumb=wantsThumb?pageThumbnailPath(f.path):f.path;
+ return '<a data-p="'+esc(f.path)+'" target="_blank" rel="noopener"><img data-p="'+esc(thumb)+'"'+(thumb!==f.path?' data-original="'+esc(f.path)+'"':'')+' loading="lazy" decoding="async" alt="'+esc(f.name||"Attached image")+'"></a>';
 }
 function canReplyToTaggedComment(note){
  return !!note.author&&note.author.toLowerCase()!==me&&[...(note.body||"").matchAll(/@\[(\S+?)\]/g)].some(match=>match[1].toLowerCase()===me);
@@ -1791,7 +1815,17 @@ $("commentSend").onclick=async()=>{
    const f=entry.file,isImage=f.type.startsWith("image/"),file=isImage?await shrink(f):f;
    const name=isImage?(f.name.replace(/\.[^.]+$/,"")||"image")+"."+imageExtension(file.type):f.name;
    const path=await up("notes/"+pid+"/"+uuid()+"-"+clean(name),file,file.type);
-   uploaded.push(path);attachments.push({path,name,type:file.type||"application/octet-stream"})}
+   uploaded.push(path);
+   const attachment={path,name,type:file.type||"application/octet-stream"};
+   if(isImage){
+    let thumbnail=null;
+    try{
+     thumbnail=(await isAnimatedImage(file))?null:await makePageThumbnail(file);
+     if(thumbnail){const thumbPath=pageThumbnailStoragePath(path);await up(thumbPath,thumbnail,thumbnail.type);uploaded.push(thumbPath);await optionalCacheImage(thumbPath,thumbnail)}
+    }catch(thumbnailError){thumbnail=null;console.warn("Couldn’t create an attachment preview:",thumbnailError)}
+    attachment.thumb=!!thumbnail;await optionalCacheImage(path,file);
+   }
+   attachments.push(attachment)}
   let vp=null;for(let i=0;i<d.voices.length;i++){const voice=d.voices[i],type=voice.blob.type,ext=type.includes("wav")?"wav":type.includes("mp4")?"mp4":type.includes("ogg")?"ogg":type.includes("webm")?"webm":"bin";
    const path=await up("voice/"+pid+"/"+uuid()+"."+ext,voice.blob,type);uploaded.push(path);
    if(i===0)vp=path;else attachments.push({path,name:"Voice note "+(i+1)+"."+ext,type})}
