@@ -178,6 +178,9 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .chat-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .chat-tools .btn{font-size:14px;padding:5px 10px}
 .chat-tools #commentSend{margin-inline-start:auto}
+.chat-tools #commentRec.rec{background:#c62828;border-color:#c62828;color:#fff;animation:voice-recording-pulse 1.3s ease-in-out infinite}
+.chat-tools #commentRec.rec::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:voice-recording-dot .9s steps(2,start) infinite}
+.chat-tools #commentRec.paused{border-color:#c62828;color:#c62828}
 .chat-reply{border-inline-start:3px solid var(--acc);background:var(--acc2);border-radius:8px;padding:6px 9px;margin-bottom:8px}
 .chat-reply:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px}
 .chat-reply .btn{font-size:13px;padding:3px 8px}
@@ -193,6 +196,8 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .modal.show>.box{animation:modal-rise-in .18s ease-out both}
 @keyframes modal-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes modal-rise-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes voice-recording-pulse{50%{box-shadow:0 0 0 5px #c6282833}}
+@keyframes voice-recording-dot{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
@@ -1661,21 +1666,26 @@ function renderCommentDraft(){
   '<span>'+esc(f.file.name)+'</span><br><button class="btn" data-remove-file="'+i+'">Remove</button></div>').join("")+
   d.voices.map((v,i)=>'<div class="comment-file"><span>Voice note '+(i+1)+'</span><audio controls preload="metadata" aria-label="Play voice note '+(i+1)+' before sending" src="'+v.url+'"></audio>'+
    (v.warning?'<small>'+esc(v.warning)+'</small>':"")+'<button class="btn" data-remove-voice="'+i+'">Remove voice</button></div>').join("");
- const recording=!!rec&&recFor===commentItem,stopping=recording&&rec.state==="inactive";
- $("chatMonitor").hidden=!(recording||recStarting);
- $("commentRec").textContent=recording?"⏹ Stop recording":"🎙 Voice";
+ const ownsRecording=!!rec&&recFor===commentItem,recording=ownsRecording&&rec.state==="recording",paused=ownsRecording&&rec.state==="paused";
+ const changing=ownsRecording&&["pausing","resuming","stopping"].includes(rec.state);
+ const attachVoice=ownsRecording&&rec.state!=="stopping",stopping=ownsRecording&&rec.state==="stopping";
+ $("chatMonitor").hidden=!(ownsRecording||recStarting);
+ $("commentRec").textContent=recording?"⏸ Pause":paused?"▶ Resume":"🎙 Voice";
+ $("commentRec").setAttribute("aria-label",recording?"Pause voice recording":paused?"Resume voice recording":"Start voice recording");
  $("commentRec").classList.toggle("rec",recording);
- $("commentRec").disabled=commentSending||recStarting||stopping||(!!rec&&!recording);
- $("commentSend").disabled=commentSending||recStarting||!!rec;
- $("commentClose").disabled=commentSending||recStarting||recording;
+ $("commentRec").classList.toggle("paused",paused);
+ $("commentRec").disabled=commentSending||recStarting||changing||(!!rec&&!ownsRecording);
+ $("commentSend").textContent=stopping?"Finishing…":attachVoice?"Attach voice":"Send";
+ $("commentSend").disabled=commentSending||recStarting||changing||(!!rec&&!attachVoice);
+ $("commentClose").disabled=commentSending||recStarting||ownsRecording;
  $("commentBack").disabled=commentSending||recStarting;
  $("commentAttach").disabled=commentSending;
- $("commentMic").disabled=commentSending||recStarting||recording;
+ $("commentMic").disabled=commentSending||recStarting||ownsRecording;
  $("commentText").disabled=commentSending;
  $("mentionBtn").disabled=commentSending||!notificationsReady;
  $("mentionBtn").title=notificationsReady?"Tag a member":"Notifications must be available to tag members";
  $("commentFiles").querySelectorAll("button").forEach(b=>b.disabled=commentSending);
- $("commentStatus").textContent=commentSending?"Sending…":recStarting?"Starting microphone…":stopping?"Finishing recording…":recording?"Recording…":"";
+ $("commentStatus").textContent=commentSending?"Sending…":recStarting?"Starting microphone…":rec?.state==="pausing"?"Pausing…":rec?.state==="resuming"?"Resuming…":rec?.state==="stopping"?"Finishing recording…":recording?"Recording…":paused?"Recording paused. Resume or attach the voice note.":"";
 }
 function openComments(id,track=true){
  const pageDiscussion=id===pageThreadKey(cur),it=itemsById.get(id);if(!pageDiscussion&&!it)return;
@@ -1693,7 +1703,7 @@ function dismissComments(){
  const button=id===pageThreadKey(cur)?(mobile.matches&&document.body.classList.contains("mobile-detail")?$("mobileBack"):[...$("plist").querySelectorAll("[data-page-comments]")].find(b=>b.dataset.pageComments===cur)):[...$("main").querySelectorAll("[data-th]")].find(b=>b.dataset.th===id);if(button)button.focus();
 }
 function closeComments(){
- if(commentSending||recStarting)return;
+ if(commentSending||recStarting||rec?.state==="pausing"||rec?.state==="resuming")return;
  if(rec)rec.stop();
  closeMobileLayer("comments",dismissComments);
 }
@@ -1802,7 +1812,8 @@ $("commentThread").onclick=async e=>{
  draw(true);
 };
 $("commentSend").onclick=async()=>{
- if(commentSending||recStarting||rec)return;
+ if(commentSending||recStarting)return;
+ if(rec){if(recFor===commentItem&&(rec.state==="recording"||rec.state==="paused"))rec.stop();return}
  const id=commentItem,pid=commentPage,d=pd(id),text=d.text.trim(),uploaded=[];let saved=false;
  if(!text&&!d.files.length&&!d.voices.length){toast("Write something or attach a file first");return}
  if(/@\[(\S+?)\]/.test(text)&&!notificationsReady){toast("Notifications are unavailable. Try again before sending a mention.");return}
@@ -1882,7 +1893,11 @@ function recordingType(){
 
 /* Keep browser-native compressed audio; use mono PCM WAV only without a native recorder format. */
 async function toggleRec(iid){
- if(rec){if(rec.state==="recording"){rec.stop();renderCommentDraft()}return}
+ if(rec){
+  try{if(rec.state==="recording")await rec.pause();else if(rec.state==="paused")await rec.resume()}
+  catch(er){const message="Couldn’t update the recording: "+(er.message||String(er));$("micFeedback").textContent=message;toast(message)}
+  return;
+ }
  recStarting=true;$("micFeedback").textContent="Starting microphone…";renderCommentDraft();let st,ctx,source,processor,gain,frame,recorder;
  try{
   const device=$("commentMic").value;
@@ -1915,8 +1930,22 @@ async function toggleRec(iid){
    }
    renderCommentDraft();if(dirty&&!busy())draw();
   };
-  const recording={state:"recording",stop:message=>{
-   if(recording.state!=="recording")return;recording.state="inactive";clearTimeout(recT);
+  let remaining=120000,activeSince=Date.now();
+  const recording={state:"recording",pause:async()=>{
+   if(recording.state!=="recording")return;
+   recording.state="pausing";renderCommentDraft();
+   try{if(recorder)recorder.pause();else await ctx.suspend()}
+   catch(er){recording.state="recording";renderCommentDraft();throw er}
+   clearTimeout(recT);remaining=Math.max(0,remaining-(Date.now()-activeSince));recording.state="paused";renderCommentDraft();
+  },resume:async()=>{
+   if(recording.state!=="paused")return;
+   recording.state="resuming";renderCommentDraft();
+   try{if(recorder)recorder.resume();else await ctx.resume()}
+   catch(er){recording.state="paused";renderCommentDraft();throw er}
+   recording.state="recording";activeSince=Date.now();recT=setTimeout(()=>recording.stop(),remaining);renderCommentDraft();
+  },stop:message=>{
+   if(recording.state!=="recording"&&recording.state!=="paused")return;
+   recording.state="stopping";clearTimeout(recT);
    reason=message||"";renderCommentDraft();
    if(recorder){if(recorder.state!=="inactive")recorder.stop()}
    else finish(count?makeWav(chunks,count,rate):null,null);
@@ -1961,7 +1990,7 @@ async function toggleRec(iid){
   }
   rec=recording;recFor=iid;listMicrophones();
   tracks.forEach(track=>track.addEventListener("ended",()=>recording.stop("Microphone disconnected.")));
-  recT=setTimeout(()=>recording.stop(),120000);
+  activeSince=Date.now();recT=setTimeout(()=>recording.stop(),remaining);
  }catch(er){
   if(frame)cancelAnimationFrame(frame);if(processor)processor.disconnect();if(source)source.disconnect();if(gain)gain.disconnect();if(st)st.getTracks().forEach(t=>t.stop());
   if(ctx)ctx.close().catch(err=>console.error("Couldn’t close audio recorder:",err));
