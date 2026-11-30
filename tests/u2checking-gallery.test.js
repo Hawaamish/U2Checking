@@ -185,10 +185,9 @@ test("comment media defers image and audio downloads", () => {
       voice_path: "voice.webm", attachments: [{ type: "image/webp", path: "image.webp" },
         { type: "audio/webm", path: "audio.webm", name: "Audio" }] }],
     commentItem: "item", members: [], me: "member@example.com", isAdmin: false,
-    $: () => thread, patchMarkup, threadItemId: id => id, nm: () => "Member", esc: String,
-    canReplyToTaggedComment: () => false,
+    $: () => thread, patchMarkup, threadItemId: id => id, pageThumbnailPath: path => path, nm: () => "Member", esc: String,
   });
-  vm.runInContext(section("function renderCommentThread(", "function canReplyToTaggedComment("), context);
+  vm.runInContext(section("function renderCommentThread(", "function replyDescription("), context);
   context.renderCommentThread();
   assert.match(thread.innerHTML, /<img data-p="image.webp" loading="lazy"/);
   assert.equal((thread.innerHTML.match(/preload="none"/g) || []).length, 2);

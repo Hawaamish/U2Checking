@@ -72,13 +72,10 @@ begin
       and n.page_id::text = new.page_id::text
       and n.item_id::text is not distinct from new.item_id::text
       and lower(n.author::text) <> sender_email
-      and exists (
-        select 1 from regexp_matches(coalesce(n.body, ''), '@\[([^]]+)\]', 'g') as mention(parts)
-        where lower((mention.parts)[1]) = sender_email
-      );
+      and exists (select 1 from public.members m where lower(m.email) = lower(n.author::text));
     if original_author is null
        or not exists (select 1 from public.members m where lower(m.email) = original_author) then
-      raise exception 'The tagged comment is unavailable or its author is no longer a member';
+      raise exception 'The replied-to comment is unavailable or its author is no longer a member';
     end if;
 
     insert into public.tracker_notifications (note_id, page_id, item_id, recipient, sender, kind)

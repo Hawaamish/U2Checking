@@ -132,8 +132,8 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .ib svg{width:18px;height:18px;vertical-align:middle}
 .by{font-size:13px;color:var(--mute);margin:-2px 0 0 52px}
 .thread{background:var(--bg);padding:18px;overflow-y:auto;overscroll-behavior:contain}
-.nt{align-self:flex-start;max-width:min(82%,490px);min-width:0;background:hsl(var(--chat-hue) 68% 96%);border:1px solid hsl(var(--chat-hue) 42% 87%);border-radius:6px 16px 16px 16px;padding:9px 12px;overflow-wrap:anywhere;box-shadow:0 2px 5px #01737412}
-.nt.mine{align-self:flex-end;border-radius:16px 6px 16px 16px;background:hsl(var(--chat-hue) 58% 93%);border-color:hsl(var(--chat-hue) 42% 85%)}
+.nt{align-self:flex-start;max-width:min(82%,490px);min-width:0;background:hsl(var(--chat-hue) 58% 93%);border:1px solid hsl(var(--chat-hue) 45% 78%);border-radius:6px 16px 16px 16px;padding:9px 12px;overflow-wrap:anywhere;box-shadow:0 2px 5px #01737412;touch-action:pan-y}
+.nt.mine{align-self:flex-end;border-radius:16px 6px 16px 16px;background:hsl(var(--chat-hue) 60% 89%);border-color:hsl(var(--chat-hue) 48% 70%)}
 .nt-head,.nt-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .nt-head strong{color:hsl(var(--chat-hue) 66% 22%);font-size:14px}
 .nt-foot{justify-content:flex-end;color:hsl(var(--chat-hue) 22% 30%);font:12px/1.5 sans-serif;margin-top:5px}
@@ -1518,15 +1518,16 @@ function renderCommentThread(scrollToLatest=false){
  const L=notes.filter(n=>n.item_id===threadItemId(commentItem)),thread=$("commentThread");
  const atBottom=thread.scrollHeight-thread.scrollTop-thread.clientHeight<40;
  const authors=[...new Set([...members.map(m=>String(m.email||"").toLowerCase()),...L.map(n=>String(n.author||"").toLowerCase())])].filter(Boolean).sort();
+ const chatHues=[160,190,215,135,35,15,275,325];
  patchMarkup(thread,L.map(n=>{
   const author=String(n.author||"").toLowerCase(),mine=!!author&&author===me,index=Math.max(0,authors.indexOf(author));
-  const hue=index%2?25+(index*7%25):160+(index*7%30);
+  const hue=chatHues[index%chatHues.length];
   return '<div class="nt'+(mine?' mine':'')+'" style="--chat-hue:'+hue+'" data-note="'+esc(n.id)+'">'+
   '<div class="nt-head"><strong dir="auto">'+esc(nm(n.author))+'</strong></div>'+
   (n.reply_to?'<small class="nt-reply">'+esc(replyDescription(n,L))+'</small>':'')+(n.body?'<div class="nt-body" dir="auto">'+renderMentionText(n.body)+'</div>':'')+
   (n.voice_path?'<audio controls preload="none" aria-label="Play voice note" data-p="'+esc(n.voice_path)+'"></audio>':'')+
   ((n.attachments||[]).length?'<div class="fl">'+n.attachments.map(f=>/^image\//.test(f.type)?attachmentImage(f):/^audio\//.test(f.type)?'<audio controls preload="none" aria-label="'+esc(f.name||"Play voice note")+'" data-p="'+esc(f.path)+'"></audio>':'<a data-p="'+esc(f.path)+'" target="_blank" rel="noopener">📄 '+esc(f.name)+'</a>').join("")+'</div>':'')+
-  '<div class="nt-foot">'+(canReplyToTaggedComment(n)?'<button class="nt-action" type="button" data-reply="'+esc(n.id)+'"'+(!notificationsReady||commentSending?' disabled':'')+'>Reply</button>':'')+
+  '<div class="nt-foot">'+(canReplyToComment(n)?'<button class="nt-action" type="button" data-reply="'+esc(n.id)+'" aria-label="Reply to '+esc(nm(n.author))+'" title="Reply to this message (swipe right on mobile)"'+(!notificationsReady||commentSending?' disabled':'')+'>Reply</button>':'')+
   ((mine||isAdmin)?'<a class="nt-action" href="#" data-dn="'+esc(n.id)+'">Delete</a>':'')+
   '<time>'+esc(new Date(n.created_at).toLocaleString([], {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))+'</time></div></div>';
  }).join("")||'<div class="chat-empty">No messages yet.</div>');
@@ -1537,8 +1538,8 @@ function attachmentImage(f){
  const thumb=wantsThumb?pageThumbnailPath(f.path):f.path;
  return '<a data-p="'+esc(f.path)+'" target="_blank" rel="noopener"><img data-p="'+esc(thumb)+'"'+(thumb!==f.path?' data-original="'+esc(f.path)+'"':'')+' loading="lazy" decoding="async" alt="'+esc(f.name||"Attached image")+'"></a>';
 }
-function canReplyToTaggedComment(note){
- return !!note.author&&note.author.toLowerCase()!==me&&[...(note.body||"").matchAll(/@\[(\S+?)\]/g)].some(match=>match[1].toLowerCase()===me);
+function canReplyToComment(note){
+ return !!note.author&&String(note.author).toLowerCase()!==String(me||"").toLowerCase();
 }
 function replyDescription(note,thread){
  const original=thread.find(n=>String(n.id)===String(note.reply_to));
@@ -1659,7 +1660,7 @@ function renderCommentDraft(){
  const d=pd(commentItem);
  const reply=notes.find(n=>String(n.id)===d.replyTo&&n.item_id===threadItemId(commentItem));
  $("replyDraft").hidden=!d.replyTo;
- $("replyDraftText").textContent=reply?"Replying to "+nm(reply.author):"The tagged comment is no longer available. Cancel this reply.";
+ $("replyDraftText").textContent=reply?"Replying to "+nm(reply.author):"The message is no longer available. Cancel this reply.";
  $("replyCancel").disabled=commentSending;
  $("commentThread").querySelectorAll("[data-reply]").forEach(button=>button.disabled=commentSending||!notificationsReady);
  $("commentFiles").innerHTML=d.files.map((f,i)=>'<div class="comment-file">'+(f.url?'<img src="'+f.url+'" alt="">':"")+
@@ -1797,11 +1798,33 @@ $("commentFiles").onclick=e=>{
  renderCommentDraft();
 };
 $("replyCancel").onclick=()=>{delete pd(commentItem).replyTo;renderCommentDraft();$("commentText").focus()};
+function startCommentReply(id){
+ const note=notes.find(n=>String(n.id)===String(id)&&n.item_id===threadItemId(commentItem));
+ if(!commentSending&&notificationsReady&&note&&canReplyToComment(note)){
+  pd(commentItem).replyTo=String(note.id);renderCommentDraft();$("commentText").focus();
+ }
+}
+let replySwipe=null;
+const commentThread=$("commentThread");
+commentThread.addEventListener("touchstart",e=>{
+ replySwipe=null;
+ if(e.touches.length!==1)return;
+ const bubble=e.target.closest("[data-note]");
+ if(!bubble)return;
+ const note=notes.find(n=>String(n.id)===bubble.dataset.note&&n.item_id===threadItemId(commentItem));
+ if(!note||!canReplyToComment(note))return;
+ replySwipe={id:note.id,x:e.touches[0].clientX,y:e.touches[0].clientY};
+},{passive:true});
+commentThread.addEventListener("touchend",e=>{
+ const start=replySwipe;replySwipe=null;
+ if(!start||e.changedTouches.length!==1)return;
+ const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;
+ if(dx>=64&&dx>Math.abs(dy)*1.25)startCommentReply(start.id);
+},{passive:true});
 $("commentThread").onclick=async e=>{
  const reply=e.target.closest("[data-reply]");
  if(reply){
-  const n=notes.find(x=>String(x.id)===reply.dataset.reply&&x.item_id===threadItemId(commentItem));
-  if(!commentSending&&notificationsReady&&n&&canReplyToTaggedComment(n)){pd(commentItem).replyTo=String(n.id);renderCommentDraft();$("commentText").focus()}
+  startCommentReply(reply.dataset.reply);
   return;
  }
  const a=e.target.closest("[data-dn]");if(!a)return;e.preventDefault();
@@ -1818,7 +1841,7 @@ $("commentSend").onclick=async()=>{
  if(!text&&!d.files.length&&!d.voices.length){toast("Write something or attach a file first");return}
  if(/@\[(\S+?)\]/.test(text)&&!notificationsReady){toast("Notifications are unavailable. Try again before sending a mention.");return}
  if(d.replyTo&&!notificationsReady){toast("Notifications are unavailable. Try again before sending a reply.");return}
- if(d.replyTo&&!notes.some(n=>String(n.id)===d.replyTo&&n.item_id===threadItemId(id)&&canReplyToTaggedComment(n))){toast("The tagged comment is unavailable. Cancel this reply.");return}
+ if(d.replyTo&&!notes.some(n=>String(n.id)===d.replyTo&&n.item_id===threadItemId(id)&&canReplyToComment(n))){toast("The message is unavailable. Cancel this reply.");return}
  commentSending=true;renderCommentDraft();
  try{
   const attachments=[];

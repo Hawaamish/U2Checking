@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const html = fs.readFileSync(path.join(__dirname, "..", "u2checking.html"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 function section(start, end) {
   return html.slice(html.indexOf(start), html.indexOf(end));
 }
@@ -133,7 +133,7 @@ test("an outdated notification schema prompts the database upgrade", async () =>
   assert.match(messages[0], /updated tracker-mentions\.sql/);
 });
 
-test("reply controls appear only for comments that tag the signed-in member", () => {
+test("reply controls appear for other members' comments, whether tagged or not", () => {
   const thread = { innerHTML: "" };
   const context = vm.createContext({
     commentItem: "item", me: "bob@example.com", isAdmin: false,
@@ -151,21 +151,22 @@ test("reply controls appear only for comments that tag the signed-in member", ()
   vm.runInContext(section("function renderCommentThread(", "function renderMain("), context);
   context.renderCommentThread();
   assert.match(thread.innerHTML, /data-reply="1"/);
-  assert.doesNotMatch(thread.innerHTML, /data-reply="2"|data-reply="3"/);
+  assert.match(thread.innerHTML, /data-reply="2"/);
+  assert.doesNotMatch(thread.innerHTML, /data-reply="3"/);
   assert.match(thread.innerHTML, /Reply to a deleted comment/);
   context.notificationsReady = false;
   context.renderCommentThread();
-  assert.match(thread.innerHTML, /data-reply="1" disabled/);
+  assert.match(thread.innerHTML, /data-reply="1" aria-label="Reply to alice@example\.com" title="Reply to this message \(swipe right on mobile\)" disabled/);
 });
 
-test("sending a tagged reply links it to the original and refuses unavailable targets", async () => {
+test("sending a reply links it to the original and refuses unavailable targets", async () => {
   const sent = [], messages = [], elements = { commentSend: {}, commentText: { value: "" }, commentThread: { scrollHeight: 300 } };
   const draft = { text: "Thanks", files: [], voices: [], replyTo: "original" };
   const context = vm.createContext({
     commentSending: false, recStarting: false, rec: null, commentItem: "item", commentPage: "page",
     notificationsReady: true, notes: [{ id: "original", item_id: "item" }],
     pend: { item: draft }, pd: () => draft, $: id => elements[id],
-    canReplyToTaggedComment: () => true,
+    canReplyToComment: () => true,
     renderCommentDraft() {}, toast: message => messages.push(message),
     noteColumns: "id", scheduleSync() {}, trackReturning: async (_table, request) => ({ result: await request, ids: new Set() }),
     sb: { from: () => ({ insert: note => ({ select: () => ({ single: async () => { sent.push(note); return { data: { id: "new" }, error: null }; } }) }) }) },
@@ -188,19 +189,50 @@ test("sending a tagged reply links it to the original and refuses unavailable ta
   context.notes = [];
   await elements.commentSend.onclick();
   assert.equal(sent.length, 1);
-  assert.match(messages.at(-1), /tagged comment is unavailable/i);
+  assert.match(messages.at(-1), /message is unavailable/i);
+});
+
+test("swiping right on another member's message starts a reply", () => {
+  const listeners = {};
+  const thread = { addEventListener: (name, handler) => { listeners[name] = handler; } };
+  const draft = { replyTo: null };
+  const elements = { commentThread: thread, commentText: { focus() {} } };
+  const context = vm.createContext({
+    commentItem: "item", commentSending: false, notificationsReady: true,
+    notes: [
+      { id: "other", item_id: "item", author: "alice@example.com" },
+      { id: "mine", item_id: "item", author: "bob@example.com" },
+    ],
+    me: "bob@example.com", threadItemId: () => "item",
+    canReplyToComment: note => note.author !== "bob@example.com",
+    pd: () => draft, renderCommentDraft() {}, $: id => elements[id],
+  });
+  vm.runInContext(section("function startCommentReply(", '$("commentThread").onclick=async e=>{'), context);
+  const target = id => ({ closest: () => ({ dataset: { note: id } }) });
+  listeners.touchstart({ touches: [{ clientX: 0, clientY: 0 }], target: target("other") });
+  listeners.touchend({ changedTouches: [{ clientX: 80, clientY: 5 }] });
+  assert.equal(draft.replyTo, "other");
+
+  draft.replyTo = null;
+  listeners.touchstart({ touches: [{ clientX: 0, clientY: 0 }], target: target("other") });
+  listeners.touchend({ changedTouches: [{ clientX: 20, clientY: 80 }] });
+  assert.equal(draft.replyTo, null);
+  listeners.touchstart({ touches: [{ clientX: 0, clientY: 0 }], target: target("mine") });
+  listeners.touchend({ changedTouches: [{ clientX: 80, clientY: 5 }] });
+  assert.equal(draft.replyTo, null);
 });
 
 test("chat bubbles use consistent member colors and preserve reading position", () => {
   const thread = { innerHTML: "", scrollTop: 100, scrollHeight: 600, clientHeight: 200 };
   const context = vm.createContext({
     commentItem: "item", me: "bob@example.com", isAdmin: false,
-    members: [{ email: "bob@example.com" }, { email: "alice@example.com" }],
+    members: [{ email: "bob@example.com" }, { email: "alice@example.com" }, { email: "charlie@example.com" }],
     notificationsReady: true, commentSending: false,
     notes: [
       { id: "1", item_id: "item", author: "alice@example.com", body: "First", created_at: "2026-01-01" },
       { id: "2", item_id: "item", author: "BOB@example.com", body: "Mine", created_at: "2026-01-01" },
       { id: "3", item_id: "item", author: "alice@example.com", body: "Again", created_at: "2026-01-01" },
+      { id: "4", item_id: "item", author: "charlie@example.com", body: "Distinct", created_at: "2026-01-01" },
     ],
     $: () => thread, patchMarkup, nm: email => email, esc: value => String(value),
     renderMentionText: value => value,
@@ -209,9 +241,11 @@ test("chat bubbles use consistent member colors and preserve reading position", 
   vm.runInContext(section("function renderCommentThread(", "function renderMain("), context);
   context.renderCommentThread();
   const bubbles = [...thread.innerHTML.matchAll(/class="nt( mine)?" style="--chat-hue:([\d.]+)" data-note="(\d)"/g)];
-  assert.equal(bubbles.length, 3);
+  assert.equal(bubbles.length, 4);
   assert.equal(bubbles[0][2], bubbles[2][2]);
   assert.notEqual(bubbles[0][2], bubbles[1][2]);
+  assert.notEqual(bubbles[0][2], bubbles[3][2]);
+  assert.notEqual(bubbles[1][2], bubbles[3][2]);
   assert.equal(bubbles[1][1], " mine");
   assert.equal(thread.scrollTop, 100);
   thread.scrollTop = 390;

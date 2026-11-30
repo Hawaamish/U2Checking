@@ -39,13 +39,14 @@ in a comment but receives only one notification for it.
 Self-mentions do not send a notification. Deleting a response removes its
 notifications.
 
-When someone tags you, choose **Reply** on that comment and send your response.
-The person who tagged you receives a reply notification, even if your response
-only contains an attachment or voice note. A reply is linked to that specific
-comment; an ordinary response without selecting **Reply** does not notify its
-author automatically. If you also tag the author in the reply, they receive
-one notification, not two. Deleting the original comment leaves the reply
-visible, labeled as a reply to a deleted comment.
+Choose **Reply** on any other member's comment to respond directly to it; on
+mobile, swipe right on the message. The message's author receives a reply
+notification, even if your response only contains an attachment or voice note.
+A reply is linked to that specific comment; an ordinary response without
+selecting **Reply** does not notify its author automatically. If you also tag
+the author in the reply, they receive one notification, not two. Deleting the
+original comment leaves the reply visible, labeled as a reply to a deleted
+comment.
 
 The recipient sees an unread badge and can open the notification to jump to
 the comment. Notifications are saved in Supabase, so notifications received while
