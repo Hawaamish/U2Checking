@@ -195,6 +195,16 @@ test("sending a reply links it to the original and refuses unavailable targets",
 test("swiping right on another member's message starts a reply", () => {
   const listeners = {};
   const thread = { addEventListener: (name, handler) => { listeners[name] = handler; } };
+  const classes = new Set();
+  const variables = new Map();
+  const bubble = {
+    dataset: { note: "other" },
+    classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+    style: {
+      setProperty: (name, value) => variables.set(name, value),
+      removeProperty: name => variables.delete(name),
+    },
+  };
   const draft = { replyTo: null };
   const elements = { commentThread: thread, commentText: { focus() {} } };
   const context = vm.createContext({
@@ -208,10 +218,15 @@ test("swiping right on another member's message starts a reply", () => {
     pd: () => draft, renderCommentDraft() {}, $: id => elements[id],
   });
   vm.runInContext(section("function startCommentReply(", '$("commentThread").onclick=async e=>{'), context);
-  const target = id => ({ closest: () => ({ dataset: { note: id } }) });
+  const target = id => ({ closest: () => ({ ...bubble, dataset: { note: id } }) });
   listeners.touchstart({ touches: [{ clientX: 0, clientY: 0 }], target: target("other") });
+  listeners.touchmove({ touches: [{ clientX: 32, clientY: 2 }] });
+  assert.equal(variables.get("--reply-swipe-x"), "32px");
+  assert.equal(classes.has("reply-swiping"), true);
   listeners.touchend({ changedTouches: [{ clientX: 80, clientY: 5 }] });
   assert.equal(draft.replyTo, "other");
+  assert.equal(variables.has("--reply-swipe-x"), false);
+  assert.equal(classes.has("reply-swiping"), false);
 
   draft.replyTo = null;
   listeners.touchstart({ touches: [{ clientX: 0, clientY: 0 }], target: target("other") });

@@ -132,7 +132,8 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .ib svg{width:18px;height:18px;vertical-align:middle}
 .by{font-size:13px;color:var(--mute);margin:-2px 0 0 52px}
 .thread{background:var(--bg);padding:18px;overflow-y:auto;overscroll-behavior:contain}
-.nt{align-self:flex-start;max-width:min(82%,490px);min-width:0;background:hsl(var(--chat-hue) 58% 93%);border:1px solid hsl(var(--chat-hue) 45% 78%);border-radius:6px 16px 16px 16px;padding:9px 12px;overflow-wrap:anywhere;box-shadow:0 2px 5px #01737412;touch-action:pan-y}
+.nt{align-self:flex-start;max-width:min(82%,490px);min-width:0;background:hsl(var(--chat-hue) 58% 93%);border:1px solid hsl(var(--chat-hue) 45% 78%);border-radius:6px 16px 16px 16px;padding:9px 12px;overflow-wrap:anywhere;box-shadow:0 2px 5px #01737412;touch-action:pan-y;transition:transform .18s ease}
+.nt.reply-swiping{transition:none;transform:translateX(var(--reply-swipe-x,0px))}
 .nt.mine{align-self:flex-end;border-radius:16px 6px 16px 16px;background:hsl(var(--chat-hue) 60% 89%);border-color:hsl(var(--chat-hue) 48% 70%)}
 .nt-head,.nt-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .nt-head strong{color:hsl(var(--chat-hue) 66% 22%);font-size:14px}
@@ -1806,21 +1807,40 @@ function startCommentReply(id){
 }
 let replySwipe=null;
 const commentThread=$("commentThread");
-commentThread.addEventListener("touchstart",e=>{
+function clearReplySwipe(){
+ if(replySwipe?.bubble){
+  replySwipe.bubble.classList.remove("reply-swiping");
+  replySwipe.bubble.style.removeProperty("--reply-swipe-x");
+ }
  replySwipe=null;
+}
+commentThread.addEventListener("touchstart",e=>{
+ clearReplySwipe();
  if(e.touches.length!==1)return;
  const bubble=e.target.closest("[data-note]");
  if(!bubble)return;
  const note=notes.find(n=>String(n.id)===bubble.dataset.note&&n.item_id===threadItemId(commentItem));
- if(!note||!canReplyToComment(note))return;
- replySwipe={id:note.id,x:e.touches[0].clientX,y:e.touches[0].clientY};
+ if(!notificationsReady||!note||!canReplyToComment(note))return;
+ replySwipe={id:note.id,bubble,x:e.touches[0].clientX,y:e.touches[0].clientY};
+},{passive:true});
+commentThread.addEventListener("touchmove",e=>{
+ if(!replySwipe)return;
+ if(e.touches.length!==1){clearReplySwipe();return}
+ const dx=e.touches[0].clientX-replySwipe.x,dy=e.touches[0].clientY-replySwipe.y;
+ if(dy>14&&dy>dx){clearReplySwipe();return}
+ if(dx>6){
+  replySwipe.bubble.classList.add("reply-swiping");
+  replySwipe.bubble.style.setProperty("--reply-swipe-x",Math.min(dx,58)+"px");
+ }
 },{passive:true});
 commentThread.addEventListener("touchend",e=>{
- const start=replySwipe;replySwipe=null;
+ const start=replySwipe;
+ clearReplySwipe();
  if(!start||e.changedTouches.length!==1)return;
  const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;
  if(dx>=64&&dx>Math.abs(dy)*1.25)startCommentReply(start.id);
 },{passive:true});
+commentThread.addEventListener("touchcancel",clearReplySwipe,{passive:true});
 $("commentThread").onclick=async e=>{
  const reply=e.target.closest("[data-reply]");
  if(reply){
