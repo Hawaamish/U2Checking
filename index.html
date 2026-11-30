@@ -1826,7 +1826,7 @@ $("commentSend").onclick=async()=>{
     attachment.thumb=!!thumbnail;await optionalCacheImage(path,file);
    }
    attachments.push(attachment)}
-  let vp=null;for(let i=0;i<d.voices.length;i++){const voice=d.voices[i],type=voice.blob.type,ext=type.includes("wav")?"wav":type.includes("mp4")?"mp4":type.includes("ogg")?"ogg":type.includes("webm")?"webm":"bin";
+  let vp=null;for(let i=0;i<d.voices.length;i++){const voice=d.voices[i],type=voice.blob.type,ext=type.includes("wav")?"wav":type.includes("mp4")?"m4a":type.includes("ogg")?"ogg":type.includes("webm")?"webm":"bin";
    const path=await up("voice/"+pid+"/"+uuid()+"."+ext,voice.blob,type);uploaded.push(path);
    if(i===0)vp=path;else attachments.push({path,name:"Voice note "+(i+1)+"."+ext,type})}
   const note={page_id:pid,item_id:threadItemId(id),body:text,attachments,voice_path:vp};
@@ -1865,22 +1865,6 @@ function makeWav(chunks,count,rate){
  let offset=44;for(const chunk of chunks)for(const sample of chunk){view.setInt16(offset,sample,true);offset+=2}
  return new Blob([buffer],{type:"audio/wav"});
 }
-function audioBufferToWav(audio){
- const rate=Math.min(16000,audio.sampleRate),length=Math.min(audio.length,audio.sampleRate*120),channels=[];
- for(let c=0;c<audio.numberOfChannels;c++)channels.push(audio.getChannelData(c));
- if(!channels.length||!audio.length)throw new Error("Recording contains no audio samples");
- let channel=channels[0],strongest=-1;
- for(const candidate of channels){let power=0;for(let i=0;i<length;i++)power+=candidate[i]*candidate[i];if(power>strongest){strongest=power;channel=candidate}}
- const samples=new Int16Array(Math.ceil(length*rate/audio.sampleRate));
- let count=0,phase=0,sum=0,n=0,peak=0;
- for(let i=0;i<length;i++){
-  const value=channel[i];
-  peak=Math.max(peak,Math.abs(value));sum+=value;n++;phase+=rate;
-  if(phase>=audio.sampleRate){const v=Math.max(-1,Math.min(1,sum/n));samples[count++]=v<0?v*32768:v*32767;phase-=audio.sampleRate;sum=0;n=0}
- }
- if(!count)throw new Error("Recording contains no audio samples");
- return{blob:makeWav([samples.subarray(0,count)],count,rate),peak};
-}
 function showVoiceError(audio,message){
  let warning=audio.nextElementSibling;
  if(!warning||!warning.classList.contains("voice-error")){warning=document.createElement("small");warning.className="voice-error";warning.setAttribute("role","alert");audio.after(warning)}
@@ -1892,12 +1876,11 @@ document.addEventListener("error",e=>{
 
 function recordingType(){
  if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return"";
- const audio=document.createElement("audio");
- return ["audio/mp4;codecs=mp4a.40.2","audio/webm;codecs=opus","audio/ogg;codecs=opus"]
-  .find(type=>MediaRecorder.isTypeSupported(type)&&audio.canPlayType(type))||"";
+ return ["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4;codecs=mp4a.40.2","audio/mp4"]
+  .find(type=>MediaRecorder.isTypeSupported(type))||"";
 }
 
-/* voice notes: native recording when playable, otherwise mono PCM WAV */
+/* Keep browser-native compressed audio; use mono PCM WAV only without a native recorder format. */
 async function toggleRec(iid){
  if(rec){if(rec.state==="recording"){rec.stop();renderCommentDraft()}return}
  recStarting=true;$("micFeedback").textContent="Starting microphone…";renderCommentDraft();let st,ctx,source,processor,gain,frame,recorder;
@@ -1945,21 +1928,12 @@ async function toggleRec(iid){
   };
   if(ctx&&ctx.state==="running")source=ctx.createMediaStreamSource(st);
   if(type){
-   recorder=new MediaRecorder(st,{mimeType:type});let recordedType=recorder.mimeType||type;
+   recorder=new MediaRecorder(st,{mimeType:type,audioBitsPerSecond:24000});let recordedType=recorder.mimeType||type;
    recorder.ondataavailable=e=>{if(e.data.size){chunks.push(e.data);if(e.data.type)recordedType=e.data.type}};
    recorder.onerror=e=>{recordingError=e.error||new Error("Recording failed")};
-   recorder.onstop=async()=>{
+   recorder.onstop=()=>{
     const blob=new Blob(chunks,{type:recordedType});
-    if(recordingError||!blob.size){finish(blob,recordingError);return}
-    let converted;
-    try{
-     if(!ctx||!ctx.decodeAudioData)throw new Error("Audio decoding unavailable");
-     const audio=await ctx.decodeAudioData(await blob.arrayBuffer());converted=audioBufferToWav(audio);
-    }catch(er){
-     const warning="WAV conversion failed: "+er.message+". This recording may not play in every browser.";
-     reason=reason?reason+" "+warning:warning;finish(blob,null);return;
-    }
-    peak=Math.max(peak,converted.peak);monitored=true;finish(converted.blob,null);
+    finish(blob,recordingError);
    };
    if(source){
     const analyser=ctx.createAnalyser(),samples=new Uint8Array(analyser.fftSize);gain=ctx.createGain();gain.gain.value=0;
