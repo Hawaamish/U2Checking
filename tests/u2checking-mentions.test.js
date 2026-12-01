@@ -23,6 +23,126 @@ test("typing a mention detects its query at the caret without matching email add
   assert.equal(context.findMentionQuery("مرحبا @علي", 10, 10).query, "علي");
 });
 
+function mentionComposer() {
+  const attributes = {}, draft = {}, messages = [];
+  const text = {
+    value: "", selectionStart: 0, selectionEnd: 0,
+    setAttribute: (key, value) => { attributes[key] = value; },
+    removeAttribute: key => { delete attributes[key]; },
+    setRangeText(value, start, end) {
+      this.value = this.value.slice(0, start) + value + this.value.slice(end);
+      this.selectionStart = this.selectionEnd = start + value.length;
+    },
+    focus() {},
+  };
+  const picker = { hidden: true };
+  const options = {
+    buttons: [],
+    set innerHTML(markup) {
+      this.markup = markup;
+      this.buttons = [...markup.matchAll(/id="(mentionOption\d+)"[^>]*data-mention="([^"]+)"/g)].map(match => ({
+        id: match[1], dataset: { mention: match[2] },
+        setAttribute() {}, scrollIntoView() {},
+        closest() { return this; },
+        click() { options.onclick({ target: this }); },
+      }));
+    },
+    querySelector: () => options.buttons[0],
+    querySelectorAll: () => options.buttons,
+  };
+  const highlight = { innerHTML: "", scrollTop: 0, scrollLeft: 0 };
+  const elements = { commentText: text, commentHighlight: highlight, mentionPicker: picker, mentionOptions: options, commentM: { addEventListener() {} } };
+  const context = vm.createContext({
+    $: id => elements[id], window: { addEventListener() {} },
+    members: [{ email: "hj@example.com", name: "Haji" }, { email: "ha@example.com", name: "Harry" }, { email: "me@example.com", name: "Me" }],
+    me: "me@example.com", notificationsReady: true, commentItem: "item",
+    esc: value => value, nm: email => ({ "hj@example.com": "Haji", "ha@example.com": "Harry" })[email], pd: () => draft, toast: message => messages.push(message),
+  });
+  vm.runInContext(section("let mentionRange=", "function addCommentFiles("), context);
+  context.positionMentionPicker = () => {};
+  context.syncCommentHighlight = () => {};
+  function type(value, caret = value.length) {
+    text.value = value; text.selectionStart = text.selectionEnd = caret;
+    text.oninput({ target: text });
+  }
+  function key(key, shiftKey = false) {
+    let prevented = false;
+    text.onkeydown({ key, shiftKey, preventDefault() { prevented = true; } });
+    return prevented;
+  }
+  return { context, text, picker, options, attributes, draft, highlight, messages, type, key };
+}
+
+test("mention suggestions filter at the caret and Tab inserts the selected member", () => {
+  const c = mentionComposer();
+  c.type("Hello @h, thanks", 8);
+  assert.deepEqual(c.options.buttons.map(button => button.dataset.mention), ["hj@example.com", "ha@example.com"]);
+  assert.equal(c.attributes["aria-expanded"], "true");
+  assert.equal(c.key("ArrowDown"), true);
+  assert.equal(c.attributes["aria-activedescendant"], "mentionOption1");
+  assert.equal(c.key("Tab"), true);
+  assert.equal(c.text.value, "Hello @Harry, thanks");
+  assert.equal(c.draft.text, "Hello @[ha@example.com], thanks");
+  assert.match(c.highlight.innerHTML, /<span>@Harry<\/span>/);
+  assert.equal(c.picker.hidden, true);
+  c.type("@hj");
+  assert.deepEqual(c.options.buttons.map(button => button.dataset.mention), ["hj@example.com"]);
+  assert.equal(c.key("Tab"), true);
+  assert.equal(c.text.value, "@Haji ");
+  assert.equal(c.draft.text, "@[hj@example.com] ");
+});
+
+test("editing around tags preserves their identity; editing a name removes its tag", () => {
+  const c = mentionComposer();
+  c.type("@hj");
+  c.key("Tab");
+  c.text.selectionStart = c.text.selectionEnd = 0;
+  c.text.onbeforeinput({ target: c.text });
+  c.text.value = "Hi " + c.text.value;
+  c.text.selectionStart = c.text.selectionEnd = 3;
+  c.text.oninput({ target: c.text });
+  assert.equal(c.draft.text, "Hi @[hj@example.com] ");
+  assert.match(c.highlight.innerHTML, /<span>@Haji<\/span>/);
+  c.text.selectionStart = c.text.selectionEnd = 6;
+  c.text.onbeforeinput({ target: c.text });
+  c.text.value = "Hi @HaXji ";
+  c.text.selectionStart = c.text.selectionEnd = 7;
+  c.text.oninput({ target: c.text });
+  assert.equal(c.draft.text, "Hi @HaXji ");
+  assert.doesNotMatch(c.highlight.innerHTML, /<span>/);
+});
+
+test("members with the same name retain distinct identities through edits", () => {
+  const c = mentionComposer();
+  c.draft.displayText = "@Alex @Alex";
+  c.draft.text = "@[one@example.com] @[two@example.com]";
+  c.draft.mentions = [
+    { start: 0, end: 5, email: "one@example.com" },
+    { start: 6, end: 11, email: "two@example.com" },
+  ];
+  c.context.saveCommentText(c.draft, "@Alex and @Alex", 6, 10);
+  assert.equal(c.draft.text, "@[one@example.com] and @[two@example.com]");
+  c.context.saveCommentText(c.draft, "@Alex and @Al", 13, 13);
+  assert.equal(c.draft.text, "@[one@example.com] and @Al");
+});
+
+test("mention picker leaves Tab alone without a match and rejects a stale selection", () => {
+  const c = mentionComposer();
+  c.type("@missing");
+  assert.match(c.options.markup, /No matching members/);
+  assert.equal(c.key("Tab"), false);
+  c.type("@h");
+  assert.equal(c.key("Tab", true), false);
+  c.text.selectionStart = c.text.selectionEnd = 0;
+  c.options.buttons[0].click();
+  assert.equal(c.text.value, "@h");
+  assert.match(c.messages[0], /Mention changed/);
+  c.context.notificationsReady = false;
+  c.type("@h");
+  assert.match(c.options.markup, /Notifications are unavailable/);
+  assert.equal(c.key("Tab"), false);
+});
+
 test("mention rendering escapes names and ordinary comment text", () => {
   const context = vm.createContext({
     members: [{ email: "alice@example.com", name: "<Alice>" }],
@@ -167,7 +287,7 @@ test("sending a reply links it to the original and refuses unavailable targets",
     notificationsReady: true, notes: [{ id: "original", item_id: "item" }],
     pend: { item: draft }, pd: () => draft, $: id => elements[id],
     canReplyToComment: () => true,
-    renderCommentDraft() {}, toast: message => messages.push(message),
+    renderCommentDraft() {}, renderCommentHighlight() {}, toast: message => messages.push(message),
     noteColumns: "id", scheduleSync() {}, trackReturning: async (_table, request) => ({ result: await request, ids: new Set() }),
     sb: { from: () => ({ insert: note => ({ select: () => ({ single: async () => { sent.push(note); return { data: { id: "new" }, error: null }; } }) }) }) },
     loadNotes: async () => {}, loadPageCommentCounts: async () => {}, draw() {}, fail: error => { throw error; },
@@ -315,7 +435,6 @@ test("notification cards highlight the page number and show an escaped comment p
     notificationBadge: {},
     notificationsBtn: { setAttribute() {} },
     notificationStatus: {},
-    mentionBtn: {},
     commentThread: { querySelectorAll: () => [] },
     notificationPermission: {},
     notificationList: {},
@@ -361,7 +480,7 @@ test("page comments stay separate from points and send replies with a null item"
     ],
     pend: { "page:p1": draft }, pd: () => draft, $: id => elements[id], patchMarkup,
     nm: email => email, esc: value => String(value), renderMentionText: value => value,
-    renderCommentDraft() {}, toast() {}, loadNotes: async () => {}, loadPageCommentCounts: async () => {}, draw() {}, fail: error => { throw error; },
+    renderCommentDraft() {}, renderCommentHighlight() {}, toast() {}, loadNotes: async () => {}, loadPageCommentCounts: async () => {}, draw() {}, fail: error => { throw error; },
     noteColumns: "id", scheduleSync() {}, trackReturning: async (_table, request) => ({ result: await request, ids: new Set() }),
     sb: { from: () => ({ insert: note => ({ select: () => ({ single: async () => { sent.push(note); return { data: { id: "new" }, error: null }; } }) }) }) },
   });

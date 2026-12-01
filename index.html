@@ -176,10 +176,10 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .comment-file button{margin-top:4px}
 .comment-box audio{max-width:100%}
 .mention{color:var(--acc);background:var(--acc2);border-radius:5px;padding:0 4px;font-weight:700}
-.mention-picker{border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:8px}
-.mention-options{max-height:180px;overflow:auto;display:grid;gap:4px;margin-top:6px}
+.mention-picker{position:fixed;z-index:21;width:min(280px,calc(100vw - 28px));max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--card);box-shadow:0 4px 16px #0003}
+.mention-options{display:grid;gap:4px}
 .mention-option{border:0;background:transparent;text-align:left;border-radius:7px;padding:5px 8px}
-.mention-option:hover,.mention-option:focus-visible{background:var(--acc2)}
+.mention-option:hover,.mention-option:focus-visible,.mention-option[aria-selected=true]{background:var(--acc2)}
 .mention-option small{display:block;color:var(--mute)}
 .mic-level{display:flex;gap:8px;align-items:center;margin-top:8px}
 .mic-level meter{flex:1}
@@ -197,7 +197,11 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .chat-empty{margin:auto;text-align:center;color:var(--mute);background:var(--card);border-radius:12px;padding:10px 15px}
 .chat-composer{flex:none;max-height:55%;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line);padding:10px 14px;background:var(--card)}
 .chat-composer label{margin:3px 0}
-.chat-composer textarea{resize:vertical;min-height:54px;max-height:150px}
+.comment-editor{position:relative;background:var(--card);border-radius:9px}
+.comment-highlight{position:absolute;inset:0;overflow:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:break-word;border:1px solid transparent;padding:7px 10px;font:inherit;color:var(--ink)}
+.comment-highlight span{color:var(--acc);background:var(--acc2)}
+.chat-composer textarea{position:relative;display:block;resize:vertical;min-height:54px;max-height:150px;background:transparent;color:transparent;caret-color:var(--ink)}
+.chat-composer textarea::placeholder{color:var(--mute)}
 .chat-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .chat-tools .btn{font-size:14px;padding:5px 10px}
 .chat-tools #commentSend{margin-inline-start:auto}
@@ -403,19 +407,14 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
   <div class="chat-reply" id="replyDraft" hidden><small id="replyDraftText"></small> <button class="btn" type="button" id="replyCancel">Cancel reply</button></div>
   <div class="comment-files" id="commentFiles"></div>
   <label for="commentText">Your message</label>
-  <textarea id="commentText" rows="2" dir="auto" placeholder="Message…" aria-controls="mentionPicker"></textarea>
-  <div class="mention-picker" id="mentionPicker" hidden>
-   <div id="mentionSearchGroup"><label for="mentionSearch">Find a member</label>
-    <input type="search" id="mentionSearch" placeholder="Search by name or email" autocomplete="off"></div>
-   <div class="mention-options" id="mentionOptions" aria-live="polite"></div>
-  </div>
+  <div class="comment-editor"><div class="comment-highlight" id="commentHighlight" dir="auto" aria-hidden="true"></div>
+   <textarea id="commentText" rows="2" dir="auto" placeholder="Message…" aria-controls="mentionOptions" aria-expanded="false" aria-autocomplete="list"></textarea></div>
   <input type="file" id="commentInput" accept="image/*,.pdf,.txt,.csv,.md,.json" multiple hidden>
   <div id="chatMonitor" hidden><div class="mic-level"><label for="micLevel">Input level</label><meter id="micLevel" min="0" max="1" value="0">0</meter></div></div>
   <small id="micFeedback" class="chat-status" role="status"></small>
   <div class="chat-tools">
    <button class="btn" id="commentAttach" type="button">📎 Attach</button>
    <button class="btn" id="commentRec" type="button">🎙 Voice</button>
-   <button class="btn" id="mentionBtn" type="button" aria-expanded="false" aria-controls="mentionPicker">@ Tag</button>
    <button class="btn pri" id="commentSend" type="button">Send</button>
   </div>
   <details class="voice-settings" id="voiceSettings">
@@ -426,7 +425,9 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
   </details>
   <small id="commentStatus" class="chat-status" role="status"></small>
  </div>
-</div></div>
+</div>
+ <div class="mention-picker" id="mentionPicker" hidden><div class="mention-options" id="mentionOptions" role="listbox" aria-label="Members to tag" aria-live="polite"></div></div>
+</div>
 
 <div id="toast"></div>
 <div id="printArea"></div>
@@ -989,8 +990,6 @@ function renderNotifications(){
  badge.hidden=!unread;badge.textContent=unread>99?"99+":String(unread);
  $("notificationsBtn").setAttribute("aria-label","Notifications"+(unread?", "+unread+" unread":""));
  $("notificationStatus").textContent=notificationsError||(!notificationsReady?"Loading notifications…":unread?unread+" unread notification"+(unread===1?"":"s"):"You’re all caught up.");
- $("mentionBtn").disabled=commentSending||!notificationsReady;
- $("mentionBtn").title=notificationsReady?"Tag a member":"Notifications must be available to tag members";
  $("commentThread").querySelectorAll("[data-reply]").forEach(button=>button.disabled=commentSending||!notificationsReady);
  if(!notificationsReady)hideMentionPicker();
  const permission=$("notificationPermission");
@@ -2078,8 +2077,6 @@ function renderCommentDraft(){
  $("commentAttach").disabled=commentSending;
  $("commentMic").disabled=commentSending||recStarting||ownsRecording;
  $("commentText").disabled=commentSending;
- $("mentionBtn").disabled=commentSending||!notificationsReady;
- $("mentionBtn").title=notificationsReady?"Tag a member":"Notifications must be available to tag members";
  $("commentFiles").querySelectorAll("button").forEach(b=>b.disabled=commentSending);
  $("commentStatus").textContent=commentSending?"Sending…":recStarting?"Starting microphone…":rec?.state==="pausing"?"Pausing…":rec?.state==="resuming"?"Resuming…":rec?.state==="stopping"?"Finishing recording…":recording?"Recording…":paused?"Recording paused. Resume or attach the voice note.":"";
 }
@@ -2088,7 +2085,7 @@ function openComments(id,track=true){
  commentItem=id;commentPage=pageDiscussion?cur:it.page_id;
  $("commentTitle").textContent=pageDiscussion?"Page comments":"Point comments";
  $("commentPoint").textContent=pageDiscussion?(P()?.label||"Page"):it.text;
- $("commentText").value=pd(id).text;
+ const draft=pd(id);$("commentText").value=draft.displayText??draft.text;renderCommentHighlight(draft);
  hideMentionPicker();
  $("commentM").classList.add("show");
  if(track)pushMobileLayer("comments",dismissComments,()=>openComments(id,false));
@@ -2109,70 +2106,137 @@ $("commentM").onkeydown=e=>{if(e.key==="Escape"){
  if(!$("mentionPicker").hidden){e.preventDefault();hideMentionPicker();$("commentText").focus()}
  else closeComments();
 }};
-let mentionMode="",mentionRange=null;
+let mentionRange=null,mentionIndex=0;
+function syncCommentHighlight(){
+ const text=$("commentText"),highlight=$("commentHighlight"),style=getComputedStyle(text);
+ const leftBorder=parseFloat(style.borderLeftWidth),rightBorder=parseFloat(style.borderRightWidth);
+ const gutter=Math.max(0,text.offsetWidth-text.clientWidth-Math.round(leftBorder+rightBorder));
+ const gutterLeft=text.clientLeft>leftBorder+1;
+ highlight.style.paddingLeft=(parseFloat(style.paddingLeft)+(gutterLeft?gutter:0))+"px";
+ highlight.style.paddingRight=(parseFloat(style.paddingRight)+(gutterLeft?0:gutter))+"px";
+ highlight.scrollTop=text.scrollTop;highlight.scrollLeft=text.scrollLeft;
+}
+function renderCommentHighlight(draft){
+ const text=draft.displayText??draft.text??"",mentions=draft.mentions||[];let html="",pos=0;
+ for(const mention of mentions){
+  html+=esc(text.slice(pos,mention.start))+'<span>'+esc(text.slice(mention.start,mention.end))+'</span>';pos=mention.end;
+ }
+ $("commentHighlight").innerHTML=html+esc(text.slice(pos))+"\n";
+ syncCommentHighlight();
+}
+function saveCommentText(draft,value,oldCaret,newCaret){
+ const old=draft.displayText??draft.text??"";let start=0,oldEnd=old.length,newEnd=value.length;
+ if(old!==value){
+  const limit=Math.min(oldCaret,newCaret,old.length,value.length);
+  while(start<limit&&old[start]===value[start])start++;
+  while(oldEnd>start&&newEnd>start&&old[oldEnd-1]===value[newEnd-1]){oldEnd--;newEnd--}
+  const delta=newEnd-oldEnd;
+  draft.mentions=(draft.mentions||[]).flatMap(m=>{
+   if(m.end<=start)return [m];
+   if(m.start>=oldEnd)return [{...m,start:m.start+delta,end:m.end+delta}];
+   return [];
+  });
+ }
+ draft.mentions=draft.mentions||[];
+ draft.displayText=value;
+ let body="",pos=0;
+ for(const m of draft.mentions){body+=value.slice(pos,m.start)+"@["+m.email+"]";pos=m.end}
+ draft.text=body+value.slice(pos);
+ renderCommentHighlight(draft);
+}
 function findMentionQuery(value,start,end){
  if(start!==end)return null;
  const match=value.slice(0,start).match(/(?:^|[\s([{])@([^\s@\[\]]*)$/);
  return match?{start:start-match[1].length-1,end:start,query:match[1]}:null;
 }
 function hideMentionPicker(){
- $("mentionPicker").hidden=true;$("mentionBtn").setAttribute("aria-expanded","false");mentionMode="";mentionRange=null;
+ $("mentionPicker").hidden=true;$("commentText").setAttribute("aria-expanded","false");
+ $("commentText").removeAttribute("aria-activedescendant");mentionRange=null;
 }
-function renderMentionOptions(query=$("mentionSearch").value){
+function renderMentionOptions(query){
  query=query.trim().toLowerCase();
- if(!notificationsReady){$("mentionOptions").innerHTML='<span class="notification-hint">Notifications are unavailable. Try again before tagging.</span>';return}
+ if(!notificationsReady){$("mentionOptions").innerHTML='<span class="notification-hint">Notifications are unavailable. Try again before tagging.</span>';$("commentText").removeAttribute("aria-activedescendant");return}
  const available=members.filter(m=>m.email&&m.email.toLowerCase()!==me&&!/[\]\s]/.test(m.email)&&
   ((m.name||"").toLowerCase().includes(query)||m.email.toLowerCase().includes(query)));
- $("mentionOptions").innerHTML=available.map(m=>'<button type="button" class="mention-option" data-mention="'+esc(m.email)+'">'+
+ $("mentionOptions").innerHTML=available.map((m,i)=>'<button type="button" class="mention-option" role="option" id="mentionOption'+i+'" aria-selected="'+(i===0)+'" tabindex="-1" data-mention="'+esc(m.email)+'">'+
   '<b>'+esc(nm(m.email))+'</b></button>').join("")||
   '<span class="notification-hint">No matching members.</span>';
+ if(available.length)$("commentText").setAttribute("aria-activedescendant","mentionOption0");
+ else $("commentText").removeAttribute("aria-activedescendant");
+}
+function positionMentionPicker(){
+ const text=$("commentText"),picker=$("mentionPicker"),rect=text.getBoundingClientRect(),style=getComputedStyle(text);
+ const mirror=document.createElement("div"),marker=document.createElement("span");
+ for(const property of ["boxSizing","fontFamily","fontSize","fontWeight","fontStyle","fontVariant","lineHeight","letterSpacing","textTransform","textIndent","textAlign","direction","paddingTop","paddingRight","paddingBottom","paddingLeft","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","wordSpacing","wordBreak","overflowWrap","tabSize"])
+  mirror.style[property]=style[property];
+ const highlightStyle=getComputedStyle($("commentHighlight"));
+ mirror.style.paddingLeft=highlightStyle.paddingLeft;mirror.style.paddingRight=highlightStyle.paddingRight;
+ Object.assign(mirror.style,{position:"fixed",visibility:"hidden",whiteSpace:"pre-wrap",overflow:"hidden",borderStyle:"solid",left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px"});
+ mirror.append(document.createTextNode(text.value.slice(0,text.selectionStart)),marker);
+ marker.textContent=text.value.slice(text.selectionStart)||"\u200b";document.body.appendChild(mirror);mirror.scrollTop=text.scrollTop;mirror.scrollLeft=text.scrollLeft;
+ const caret=marker.getClientRects()[0],box=$("commentM").querySelector(".comment-box").getBoundingClientRect();
+ mirror.remove();
+ const top=Math.max(rect.top,Math.min(caret.top,rect.bottom));
+ picker.style.maxHeight=Math.max(0,Math.min(200,top-box.top-4))+"px";
+ const width=picker.getBoundingClientRect().width;
+ picker.style.left=Math.max(box.left,Math.min(style.direction==="rtl"?caret.right:caret.left,box.right-width))+"px";
+ picker.style.top=Math.max(box.top,top-picker.getBoundingClientRect().height-4)+"px";
 }
 function updateTypingMention(){
  const text=$("commentText"),range=findMentionQuery(text.value,text.selectionStart,text.selectionEnd);
- if(!range){if(mentionMode==="typing")hideMentionPicker();return}
- mentionMode="typing";mentionRange=range;
- $("mentionSearchGroup").hidden=true;
- $("mentionPicker").hidden=false;$("mentionBtn").setAttribute("aria-expanded","true");
- renderMentionOptions(range.query);
+ if(!range||(pd(commentItem).mentions||[]).some(m=>range.start>=m.start&&range.start<m.end)){hideMentionPicker();return}
+ mentionRange=range;mentionIndex=0;
+ $("mentionPicker").hidden=false;text.setAttribute("aria-expanded","true");
+ renderMentionOptions(range.query);positionMentionPicker();
 }
-$("commentText").oninput=e=>{pd(commentItem).text=e.target.value;if(!e.isComposing)updateTypingMention()};
+$("commentText").onbeforeinput=e=>{e.target._mentionCaret=e.target.selectionStart};
+$("commentText").oninput=e=>{
+ const text=e.target;saveCommentText(pd(commentItem),text.value,text._mentionCaret??text.selectionStart,text.selectionStart);
+ delete text._mentionCaret;
+ if(!e.isComposing)updateTypingMention();
+};
 $("commentText").oncompositionend=updateTypingMention;
 $("commentText").onclick=updateTypingMention;
-$("commentText").onkeyup=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(e.key))updateTypingMention()};
+$("commentText").onblur=()=>hideMentionPicker();
+$("commentText").onkeyup=e=>{
+ if(["ArrowUp","ArrowDown"].includes(e.key)&&!$("mentionPicker").hidden&&$("mentionOptions").querySelector("button"))return;
+ if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(e.key))updateTypingMention();
+};
 $("commentText").onkeydown=e=>{
- if(e.key==="ArrowDown"&&mentionMode==="typing"&&!$("mentionPicker").hidden){
-  const first=$("mentionOptions").querySelector("button");if(first){e.preventDefault();first.focus()}
+ if($("mentionPicker").hidden||e.isComposing)return;
+ const buttons=[...$("mentionOptions").querySelectorAll("button")];
+ if(!buttons.length)return;
+ if((e.key==="Tab"&&!e.shiftKey)||e.key==="Enter"){e.preventDefault();buttons[mentionIndex].click();return}
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+  e.preventDefault();buttons[mentionIndex].setAttribute("aria-selected","false");
+  mentionIndex=(mentionIndex+(e.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length;
+  const active=buttons[mentionIndex];active.setAttribute("aria-selected","true");
+  $("commentText").setAttribute("aria-activedescendant",active.id);active.scrollIntoView({block:"nearest"});
  }
 };
-$("mentionBtn").onclick=()=>{
- if(!$("mentionPicker").hidden){hideMentionPicker();$("commentText").focus();return}
- mentionMode="button";mentionRange=null;$("mentionSearchGroup").hidden=false;
- $("mentionSearch").value="";renderMentionOptions();$("mentionPicker").hidden=false;
- $("mentionBtn").setAttribute("aria-expanded","true");$("mentionSearch").focus();
-};
-$("mentionSearch").oninput=()=>renderMentionOptions();
-$("mentionSearch").onkeydown=e=>{
- if(e.key==="ArrowDown"){const first=$("mentionOptions").querySelector("button");if(first){e.preventDefault();first.focus()}}
-};
-$("mentionOptions").onkeydown=e=>{
- if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;
- const buttons=[...$("mentionOptions").querySelectorAll("button")],index=buttons.indexOf(e.target);
- if(index<0)return;e.preventDefault();
- if(e.key==="ArrowUp"&&index===0)(mentionMode==="typing"?$("commentText"):$("mentionSearch")).focus();
- else buttons[Math.max(0,Math.min(buttons.length-1,index+(e.key==="ArrowDown"?1:-1)))].focus();
-};
+$("mentionOptions").onmousedown=e=>e.preventDefault();
 $("mentionOptions").onclick=e=>{
  const button=e.target.closest("[data-mention]");if(!button||!commentItem)return;
  const text=$("commentText");let start=text.selectionStart,end=text.selectionEnd;
- if(mentionMode==="typing"){
-  if(!mentionRange||text.value.slice(mentionRange.start,mentionRange.end)!=="@"+mentionRange.query||
-     start!==mentionRange.end||end!==mentionRange.end){hideMentionPicker();text.focus();toast("Mention changed. Type @ again to select a member.");return}
-  start=mentionRange.start;end=mentionRange.end;
- }
+ if(!mentionRange||text.value.slice(mentionRange.start,mentionRange.end)!=="@"+mentionRange.query||
+    start!==mentionRange.end||end!==mentionRange.end){hideMentionPicker();text.focus();toast("Mention changed. Type @ again to select a member.");return}
+ start=mentionRange.start;end=mentionRange.end;
  const next=text.value.charAt(end),space=next&&/[\s.,!?;:)\]}]/.test(next)?"":" ";
- text.setRangeText("@["+button.dataset.mention+"]"+space,start,end,"end");
- pd(commentItem).text=text.value;hideMentionPicker();text.focus();
+ const draft=pd(commentItem),name="@"+nm(button.dataset.mention);
+ text.setRangeText(name+space,start,end,"end");
+ saveCommentText(draft,text.value,start,text.selectionStart);
+ draft.mentions.push({start,end:start+name.length,email:button.dataset.mention});
+ draft.mentions.sort((a,b)=>a.start-b.start);
+ saveCommentText(draft,text.value,text.selectionStart,text.selectionStart);
+ hideMentionPicker();text.focus();
 };
+$("commentText").onscroll=()=>{
+ syncCommentHighlight();
+ if(!$("mentionPicker").hidden)positionMentionPicker();
+};
+$("commentM").addEventListener("scroll",()=>{if(!$("mentionPicker").hidden)positionMentionPicker()},true);
+window.addEventListener("resize",()=>{syncCommentHighlight();if(!$("mentionPicker").hidden)positionMentionPicker()});
+if(window.ResizeObserver)new ResizeObserver(syncCommentHighlight).observe($("commentText"));
 function addCommentFiles(files){
  const d=pd(commentItem);
  for(const file of files)d.files.push({file,url:file.type.startsWith("image/")?URL.createObjectURL(file):null});
@@ -2284,7 +2348,7 @@ $("commentSend").onclick=async()=>{
   if(!data)throw new Error("The saved response was not returned");
   if(!ids.has(String(data.id)))scheduleSync({table:"notes",eventType:"INSERT",new:data});
   d.files.forEach(f=>{if(f.url)URL.revokeObjectURL(f.url)});d.voices.forEach(v=>URL.revokeObjectURL(v.url));
-  delete pend[id];$("commentText").value="";toast("Response shared");
+  delete pend[id];$("commentText").value="";renderCommentHighlight({text:""});toast("Response shared");
   draw(true);$("commentThread").scrollTop=$("commentThread").scrollHeight;
  }catch(er){
   if(!saved&&uploaded.length){const{error}=await sb.storage.from(B).remove(uploaded);if(error){toast("Couldn’t save: "+er.message+"; upload cleanup failed: "+error.message);return}}

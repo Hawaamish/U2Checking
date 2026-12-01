@@ -32,9 +32,11 @@ messages on the right. Use the composer below the chat to attach files, record
 voice notes, and tag members. Microphone selection and input level are under
 **Microphone settings**.
 
-Open a point's comments and type **@** followed by a name, or select
-**@ Tag** to search. Choose a member from the suggestions and send the
-response to create their notification. A member can be tagged more than once
+Type **@** in a comment to show members above the cursor, then type part of a
+name or email to filter the list. Use the arrow keys and **Tab** or **Enter**
+to insert a selection, or choose it with a click. Send the response to create
+their notification. The selected name is highlighted in the composer; editing
+the name removes the tag. A member can be tagged more than once
 in a comment but receives only one notification for it.
 Self-mentions do not send a notification. Deleting a response removes its
 notifications.
