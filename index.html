@@ -134,7 +134,13 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .chips{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:transparent;border-radius:99px;padding:2px 12px;font-size:14px}
 .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-.it{border-bottom:1px dashed var(--line);padding:6px 0}
+.it{border-bottom:1px dashed var(--line);padding:6px 0;border-radius:10px;transition:background-color .18s ease,box-shadow .18s ease,opacity .18s ease}
+.it.reordering{background:var(--acc2);box-shadow:0 6px 18px #01737425;opacity:.75}
+.drag-handle{flex:none;width:32px;height:38px;margin-top:1px;padding:0;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--mute);font:20px/1 sans-serif;cursor:grab;touch-action:none;transition:background-color .18s ease,color .18s ease,border-color .18s ease}
+.drag-handle:hover,.drag-handle:focus-visible{background:var(--acc2);border-color:var(--soft);color:var(--acc)}
+.drag-handle:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.drag-handle:active{cursor:grabbing}.drag-handle:disabled{opacity:.4;cursor:not-allowed}
+.reorder-hint{margin:0 0 6px;color:var(--mute);font:12px/1.5 sans-serif}
 .ir{display:flex;gap:8px;align-items:flex-start}
 .ir input[type=checkbox]{width:26px;height:26px;margin:6px 0 0;accent-color:var(--acc);flex:none;cursor:pointer}
 .ir input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
@@ -146,7 +152,7 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .ib{border:1px solid var(--line);background:transparent;border-radius:8px;padding:1px 8px;font-size:14px;white-space:nowrap;margin-top:4px}
 .ib.has{border-color:var(--comment);color:var(--comment);background:var(--acc2)}
 .ib svg{width:18px;height:18px;vertical-align:middle}
-.by{font-size:13px;color:var(--mute);margin:-2px 0 0 52px}
+.by{font-size:13px;color:var(--mute);margin:-2px 0 0 92px}
 .thread{background:var(--bg);padding:18px;overflow-y:auto;overscroll-behavior:contain}
 .nt{align-self:flex-start;max-width:min(82%,490px);min-width:0;background:hsl(var(--chat-hue) 58% 93%);border:1px solid hsl(var(--chat-hue) 45% 78%);border-radius:6px 16px 16px 16px;padding:9px 12px;overflow-wrap:anywhere;box-shadow:0 2px 5px #01737412;touch-action:pan-y;transition:transform .18s ease}
 .nt.reply-swiping{transition:none;transform:translateX(var(--reply-swipe-x,0px))}
@@ -432,6 +438,7 @@ const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let me="",isAdmin=false,members=[],pages=[],items=[],notes=[],cur=null,notesFor=null,filter="all",editId=null,tmpBlob=null,tmpUrl=null;
 let pend={},rec=null,recFor=null,recT=null,dirty=false,syncT=null,chan=null;
 let commentItem=null,commentPage=null,commentSending=false,recStarting=false,pageSaving=false;
+let itemDrag=null,reorderSaving=false;
 let loadVersion=0,pagesVersion=0,membersVersion=0,itemsVersion=0,notesVersion=0,pageCommentCountsVersion=0;
 let pageCommentCounts=null,pageCommentIds=null,pageCommentCountsError=false;
 let notifications=[],notificationsVersion=0,notificationsReady=false,notificationsError="";
@@ -1731,7 +1738,7 @@ function patchMarkup(element,markup){
  const anchor=anchors.find(a=>a.node.isConnected);
  if(anchor&&scroller)scroller.scrollTop+=anchor.node.getBoundingClientRect().top-anchor.rect.top;
 }
-function busy(){const a=document.activeElement;return rec||[...document.querySelectorAll("audio")].some(x=>!x.paused)||(a&&$("main").contains(a)&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&a.type!=="checkbox")))}
+function busy(){const a=document.activeElement;return itemDrag||reorderSaving||rec||[...document.querySelectorAll("audio")].some(x=>!x.paused)||(a&&$("main").contains(a)&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&a.type!=="checkbox")))}
 function draw(force){publishPresence();renderPresence();if(!force&&busy()){dirty=true;refreshChecks();return}dirty=false;renderList();renderMain();if(commentItem)renderCommentThread();hydrate();ensurePageAnnotations()}
 document.addEventListener("focusout",()=>setTimeout(()=>{if(dirty&&!busy())draw()},250));
 document.addEventListener("pause",()=>setTimeout(()=>{if(dirty&&!busy())draw()},250),true);
@@ -1849,9 +1856,9 @@ function renderMain(){
  patchMarkup(m,'<button class="btn mobile-back" id="mobileBack">← Pages</button> <button class="btn mobile-back" id="bGallery">▦ Gallery</button><div class="panel"><div class="ph"><div><h2 dir="auto">'+esc(p.label||"Untitled")+'</h2><small id="pageProgress" style="color:var(--mute)">'+s.d+' of '+s.n+' done · '+s.pc+'%</small></div>'+
  '<div class="tools">'+(p.image_path?'<button class="btn icon-btn" id="bAnnotate" type="button" aria-label="Annotate" data-tooltip="Annotate">'+pageIcon("annotate")+'</button><button class="btn icon-btn" type="button" data-annotation-visibility aria-label="'+(annotationsVisible?"Hide":"Show")+' annotations" data-tooltip="'+(annotationsVisible?"Hide":"Show")+' annotations">'+pageIcon(annotationsVisible?"hide":"show")+'</button><button class="btn icon-btn" id="bManageAnnotations" type="button" aria-label="Manage annotations" data-tooltip="Manage annotations">'+pageIcon("layers")+'</button>':'')+'<button class="btn icon-btn" id="bShare" type="button" aria-label="Share" data-tooltip="Share">'+pageIcon("share")+'</button><button class="btn icon-btn" id="bPrint" type="button" aria-label="Print" data-tooltip="Print">'+pageIcon("print")+'</button><button class="btn icon-btn" id="bEdit" type="button" aria-label="Edit page" data-tooltip="Edit page">'+pageIcon("edit")+'</button><button class="btn icon-btn danger" id="bDel" type="button" aria-label="Delete page" data-tooltip="Delete page">'+pageIcon("delete")+'</button></div></div>'+
  '<div class="split'+(imageExpanded?" image-expanded":"")+(editing?" annotating":"")+'" data-page="'+esc(p.id)+'">'+(p.image_path?'<div><button class="image-toggle" id="shotToggle" type="button" aria-expanded="'+imageExpanded+'" aria-label="'+(editing?"Page image drawing area":imageExpanded?"Close enlarged image view":"Enlarge page image")+'"><img class="shot" data-p="'+esc(p.image_path)+'" alt=""><svg id="zoomAnnotationCanvas" class="annotation-overlay'+(editing?" annotation-drawing":"")+'" viewBox="0 0 10000 10000" preserveAspectRatio="none" '+(editing?'aria-label="Drawing area"':'aria-hidden="true"')+'>'+(editing?annotationEdit.otherMarkup+strokeMarkup(annotationEdit.strokes):annotationMarkup(p))+'</svg></button></div>':'<div class="empty">No image</div>')+
- '<div><div class="chips">'+["all","open","done"].map(f=>'<button class="chip'+(filter===f?" on":"")+'" data-f="'+f+'">'+f[0].toUpperCase()+f.slice(1)+'</button>').join("")+'</div><div>'+
+ '<div><div class="chips">'+["all","open","done"].map(f=>'<button class="chip'+(filter===f?" on":"")+'" data-f="'+f+'">'+f[0].toUpperCase()+f.slice(1)+'</button>').join("")+'</div><p class="reorder-hint">'+(filter==="all"?"Drag the grip to reorder, or use the up and down arrow keys.":"Show all points to reorder them.")+'</p><div data-item-list>'+
  (list.map(({it,i})=>{const c=counts.get(it.id)||0;
-  return '<div class="it'+(it.done?" done":"")+'" data-item-row="'+esc(it.id)+'"><div class="ir"><span class="n">'+(i+1)+'</span><input type="checkbox" data-c="'+it.id+'" aria-label="Mark point '+(i+1)+' as checked"'+(it.done?" checked":"")+(pendingChecks.has(it.id)?" disabled":"")+'><textarea rows="1" dir="auto" data-t="'+it.id+'">'+esc(it.text)+'</textarea>'+
+  return '<div class="it'+(it.done?" done":"")+'" data-item-row="'+esc(it.id)+'"><div class="ir"><button class="drag-handle" type="button" data-drag="'+esc(it.id)+'" aria-label="Reorder point '+(i+1)+'" title="Drag to reorder; use arrow keys to move"'+(filter!=="all"||A.length<2||reorderSaving?" disabled":"")+'>⠿</button><span class="n">'+(i+1)+'</span><input type="checkbox" data-c="'+it.id+'" aria-label="Mark point '+(i+1)+' as checked"'+(it.done?" checked":"")+(pendingChecks.has(it.id)?" disabled":"")+'><textarea rows="1" dir="auto" data-t="'+it.id+'">'+esc(it.text)+'</textarea>'+
   '<button class="ib'+(c?" has":"")+'" data-th="'+it.id+'" data-count="'+c+'" title="Open comments" aria-label="'+commentLabel(i+1,c)+'">'+commentIcon+(c?" "+c:"")+'</button><button class="ib" data-x="'+it.id+'" title="Remove">×</button></div>'+
   '<div class="by">'+esc(checkStatus(it))+'</div></div>'}).join("")||'<div class="empty">Nothing here</div>')+
  '</div><div class="add"><input type="text" id="newIt" dir="auto" placeholder="New point"><button class="btn" id="newBtn">Add</button></div></div>'+(p.image_path?'<div class="annotation-view-tools" role="group" aria-label="Annotation tools">'+zoomTools+'</div>':'')+'<button class="btn image-view-close" id="imageViewClose" type="button" aria-label="Close enlarged image and checklist">✕</button></div></div>');
@@ -1862,6 +1869,74 @@ function renderMain(){
 function grow(t){t.style.height="auto";t.style.height=t.scrollHeight+"px"}
 
 /* ---------- actions ---------- */
+function itemOrder(list){return [...list.querySelectorAll("[data-item-row]")].map(row=>row.dataset.itemRow)}
+function animateItemMove(list,move){
+ const rows=[...list.querySelectorAll("[data-item-row]")],before=new Map(rows.map(row=>[row,row.getBoundingClientRect().top]));
+ move();
+ if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ for(const row of rows){
+  const delta=before.get(row)-row.getBoundingClientRect().top;
+  if(delta&&row.animate)row.animate([{transform:"translateY("+delta+"px)"},{transform:"translateY(0)"}],{duration:180,easing:"ease-out"});
+ }
+}
+function scrollItemDrag(drag){
+ let scroller=drag.list.parentElement;
+ while(scroller&&scroller!==document.scrollingElement){
+  if(/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)&&scroller.scrollHeight>scroller.clientHeight)break;
+  scroller=scroller.parentElement;
+ }
+ scroller=scroller||document.scrollingElement;
+ const rect=scroller===document.scrollingElement?{top:0,bottom:window.innerHeight}:scroller.getBoundingClientRect();
+ const top=Math.max(0,rect.top),bottom=Math.min(window.innerHeight,rect.bottom);
+ const speed=drag.y<top+40?-12:drag.y>bottom-40?12:0,previous=scroller.scrollTop;
+ if(speed)scroller.scrollTop+=speed;
+ return scroller.scrollTop!==previous;
+}
+function moveItemDrag(drag){
+ if(itemDrag!==drag||!drag.list.isConnected)return;
+ const rows=[...drag.list.querySelectorAll("[data-item-row]")].filter(row=>row!==drag.row);
+ const next=rows.find(row=>{const rect=row.getBoundingClientRect();return drag.y<rect.top+rect.height/2});
+ if((next||null)!==drag.row.nextElementSibling)animateItemMove(drag.list,()=>drag.list.insertBefore(drag.row,next||null));
+ if(scrollItemDrag(drag))drag.frame=requestAnimationFrame(()=>moveItemDrag(drag));
+ else drag.frame=null;
+}
+async function saveItemOrder(pageId,expected,ordered){
+ if(expected.every((id,i)=>id===ordered[i])){draw(true);return}
+ reorderSaving=true;
+ try{
+  const{data,error}=await sb.rpc("reorder_tracker_items",{p_page_id:String(pageId),p_expected:expected,p_ordered:ordered});
+  if(error)throw error;
+  if(data!==true)throw new Error("The new order was not confirmed");
+ }catch(error){toast("Couldn’t reorder points: "+error.message)}
+ finally{
+   try{await loadItems()}catch(error){toast("Couldn’t refresh points: "+error.message)}
+   finally{reorderSaving=false;draw(true)}
+ }
+}
+$("main").onpointerdown=e=>{
+ const handle=e.target.closest("[data-drag]");
+ if(!handle||handle.disabled||reorderSaving||itemDrag||e.button!==0)return;
+ const row=handle.closest("[data-item-row]"),list=row.parentElement;
+ itemDrag={pointer:e.pointerId,row,list,pageId:cur,expected:itemOrder(list),startY:e.clientY,y:e.clientY,moved:false,frame:null};
+ e.currentTarget.setPointerCapture(e.pointerId);
+};
+$("main").onpointermove=e=>{
+ const drag=itemDrag;if(!drag||drag.pointer!==e.pointerId)return;
+ if(!drag.moved&&Math.abs(e.clientY-drag.startY)<5)return;
+ drag.moved=true;drag.y=e.clientY;drag.row.classList.add("reordering");e.preventDefault();
+ if(drag.frame!==null)cancelAnimationFrame(drag.frame);
+ moveItemDrag(drag);
+};
+function finishItemDrag(e,cancelled){
+ const drag=itemDrag;if(!drag||drag.pointer!==e.pointerId)return;
+ if(drag.frame!==null)cancelAnimationFrame(drag.frame);
+ itemDrag=null;drag.row.classList.remove("reordering");
+ if(cancelled||!drag.moved||cur!==drag.pageId||!drag.list.isConnected){draw(true);return}
+ saveItemOrder(drag.pageId,drag.expected,itemOrder(drag.list));
+}
+$("main").onpointerup=e=>finishItemDrag(e,false);
+$("main").onpointercancel=e=>finishItemDrag(e,true);
+$("main").onlostpointercapture=e=>finishItemDrag(e,true);
 async function selectPage(id){
  if(cur!==id&&annotationEdit?.inline&&!closeAnnotation())return;
  if(cur!==id){notes=[];notesFor=null;annotationCache.delete(String(id))}cur=id;
@@ -1962,7 +2037,17 @@ async function saveCheck(id,checked){
  }
 }
 $("main").oninput=e=>{if(e.target.dataset.t)grow(e.target)};
-$("main").onkeydown=async e=>{if(e.target.id==="newIt"&&e.key==="Enter")await addOne()};
+$("main").onkeydown=async e=>{
+ if(e.target.id==="newIt"&&e.key==="Enter"){await addOne();return}
+ const handle=e.target.closest("[data-drag]");
+ if(handle&&!handle.disabled&&!reorderSaving&&!itemDrag&&(e.key==="ArrowUp"||e.key==="ArrowDown")){
+  e.preventDefault();const row=handle.closest("[data-item-row]"),list=row.parentElement,expected=itemOrder(list);
+  const sibling=e.key==="ArrowUp"?row.previousElementSibling:row.nextElementSibling;
+  if(!sibling)return;
+  animateItemMove(list,()=>list.insertBefore(row,e.key==="ArrowUp"?sibling:sibling.nextElementSibling));
+  await saveItemOrder(cur,expected,itemOrder(list));handle.focus({preventScroll:true});return;
+ }
+};
 async function addOne(){const v=$("newIt").value.trim();if(!v)return;$("newIt").value="";try{await addItems(cur,[v])}catch(er){fail(er)}$("newIt").focus()}
 /* ---------- shared comments ---------- */
 function renderCommentDraft(){
@@ -2465,7 +2550,7 @@ function restoreRefreshView(userId){
 }
 function refreshIsBusy(){
  const active=document.activeElement;
- if(signedOut||!me||refreshSending||refreshActions||rec||recStarting||commentSending||pageSaving||annotationEdit?.inline||
+ if(signedOut||!me||refreshSending||refreshActions||itemDrag||reorderSaving||rec||recStarting||commentSending||pageSaving||annotationEdit?.inline||
     pendingWrites.size||pendingChecks.size||document.querySelector(".modal.show")||
     $("sidePanel").classList.contains("open")||$("printArea").hasChildNodes()||
     (active&&active.matches("input:not([type=checkbox]),textarea,select,[contenteditable=true]"))||

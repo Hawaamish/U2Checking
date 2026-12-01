@@ -11,6 +11,11 @@ node --test
 
 See `docs/` for the required Supabase setup and tracker maintenance details.
 
+To enable shared checklist reordering, run
+[`supabase/tracker-reorder.sql`](supabase/tracker-reorder.sql) in the Supabase
+SQL editor. With the **All** filter selected, drag a point's grip or focus it
+and use the up and down arrow keys. The saved order is shared with everyone.
+
 To enable or upgrade shared page annotations, run
 [`supabase/tracker-annotations.sql`](supabase/tracker-annotations.sql) in the
 Supabase SQL editor. On an image page, choose **Annotate**, draw with a mouse,

@@ -334,6 +334,7 @@ function refreshTracker() {
     refreshRevision: null, refreshPending: false, refreshSending: false, refreshActions: 0,
     refreshTimer: null, refreshActivity: 0, signedOut: false, me: "member@example.com",
     rec: null, recStarting: false, commentSending: false, pageSaving: false, annotationEdit: null,
+    itemDrag: null, reorderSaving: false,
     pendingWrites: new Set(), pendingChecks: new Map(), pend: {}, itemsById: new Map(),
     cur: "page-1", filter: "open", presenceUser: "user-1", document, window: { scrollY: 210 },
     $: id => elements[id] || null, URL, Date: { now: () => 3000 }, console,
