@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const html = fs.readFileSync(path.join(__dirname, "..", "u2checking.html"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const sync = html.slice(html.indexOf("async function trackedLoad("), html.indexOf("async function allRows("));
 const connection = html.slice(html.indexOf("const fallbackSyncInterval="), html.indexOf("sb.auth.getSession()"));
 const item = (id, fields = {}) => ({ id, page_id: "page", text: "Point", sort_order: 1, done: false, done_by: null, done_at: null, ...fields });
@@ -29,7 +29,7 @@ function tracker() {
     pagesVersion: 0, itemsVersion: 0, notesVersion: 0, pageCommentCountsVersion: 0,
     membersVersion: 0, notificationsVersion: 0,
     activeLoads: new Map(), pendingWrites: new Set(), notificationRecoveries: new Map(), signedOut: false,
-    syncTables: new Set(), syncT: null, lastSync: 0,
+    syncTables: new Set(), syncT: null, lastSync: 0, notificationPreviews: new Map(),
     $: () => ({}), comparePages: (a, b) => a.label.localeCompare(b.label),
     indexItems() { context.itemsById = new Map(context.items.map(row => [row.id, row])); },
     draw() { calls.push("draw"); }, renderNotifications() { calls.push("notifications-render"); },
@@ -216,7 +216,7 @@ test("an insert response cannot resurrect a row deleted after its realtime echo"
   const { context: c } = tracker();
   let finish;
   c.sb = { from: () => ({ insert: () => ({ select: () => new Promise(resolve => { finish = resolve; }) }) }) };
-  vm.runInContext(html.slice(html.indexOf("async function addItems("), html.indexOf("/* ---------- render ---------- */")), c);
+  vm.runInContext(html.slice(html.indexOf("async function addItems("), html.indexOf("/* ---------- page annotations ---------- */")), c);
   const save = c.addItems("page", ["New"]);
   const added = item("i2");
   c.receiveChange({ table: "items", eventType: "INSERT", new: added });
@@ -266,11 +266,13 @@ test("the complete inline tracker script parses", () => {
 });
 
 test("reconnect schedules a full reconciliation", () => {
+  let now = 0;
   const calls = [], listeners = {}, channel = {
     on() { return this; },
     subscribe(callback) { callback("SUBSCRIBED"); },
   };
   const context = vm.createContext({
+    Date: { now: () => now },
     document: { hidden: false, addEventListener: (event, fn) => { listeners[event] = fn; } },
     window: { addEventListener: (event, fn) => { listeners[event] = fn; } },
     me: "me@example.com", chan: null, presenceConnected: false, presenceEpoch: 0,
@@ -281,6 +283,7 @@ test("reconnect schedules a full reconciliation", () => {
     checkRefreshRevision: async () => calls.push("refresh check"), reportRefreshError() {},
   });
   vm.runInContext(connection, context);
+  now = 20001;
   context.connectLive();
   assert.deepEqual(calls, ["all", "refresh check"]);
 });
@@ -305,10 +308,12 @@ test("fallback polling and focus avoid frequent full reloads while retaining rec
   context.document.hidden = true;
   poll(); listeners.visibilitychange();
   assert.deepEqual(calls, []);
+  now += 300001;
   context.document.hidden = false;
   listeners.visibilitychange();
   assert.deepEqual(calls, ["all", "refresh check"]);
   calls.length = 0;
+  now = 1900000;
   poll();
   assert.deepEqual(calls, ["all", "refresh check"]);
 });
@@ -328,7 +333,7 @@ function refreshTracker() {
   const context = vm.createContext({
     refreshRevision: null, refreshPending: false, refreshSending: false, refreshActions: 0,
     refreshTimer: null, refreshActivity: 0, signedOut: false, me: "member@example.com",
-    rec: null, recStarting: false, commentSending: false, pageSaving: false,
+    rec: null, recStarting: false, commentSending: false, pageSaving: false, annotationEdit: null,
     pendingWrites: new Set(), pendingChecks: new Map(), pend: {}, itemsById: new Map(),
     cur: "page-1", filter: "open", presenceUser: "user-1", document, window: { scrollY: 210 },
     $: id => elements[id] || null, URL, Date: { now: () => 3000 }, console,

@@ -437,7 +437,7 @@ let pageCommentCounts=null,pageCommentIds=null,pageCommentCountsError=false;
 let notifications=[],notificationsVersion=0,notificationsReady=false,notificationsError="";
 let refreshRevision=null,refreshPending=false,refreshSending=false,refreshTimer=null,refreshActions=0,refreshActivity=Date.now();
 const notificationSound=new Audio("assets/notification-tone.wav");
-notificationSound.preload="auto";
+notificationSound.preload="none";
 let presenceUser="",presenceConnected=false,presenceReady=false,presenceError=false,presenceEpoch=0,presenceRunning=false,presenceSent="",presenceRetry=null;
 const syncTables=new Set();
 const activeLoads=new Map();
@@ -2447,10 +2447,10 @@ function showMembers(){drawMem();$("memM").classList.add("show")}
 $("memB").onclick=()=>{if(!isAdmin){toast("Only admins can manage members");return}setSideOpen(false);showMembers();pushMobileLayer("members",hideMembers,showMembers)};
 $("memX").onclick=()=>closeMobileLayer("members",hideMembers);
 $("memBack").onclick=()=>closeMobileLayer("members",hideMembers);
-$("memL").onclick=async e=>{if(!isAdmin){toast("Only admins can manage members");return}const em=e.target.dataset.rm;if(!em||!confirm("Remove "+em+"?"))return;const{error}=await sb.from("members").delete().eq("email",em);if(error)return fail(error);await loadAll();drawMem()};
+$("memL").onclick=async e=>{if(!isAdmin){toast("Only admins can manage members");return}const em=e.target.dataset.rm;if(!em||!confirm("Remove "+em+"?"))return;const{error}=await sb.from("members").delete().eq("email",em);if(error)return fail(error);await loadMembers();drawMem()};
 $("memAdd").onclick=async()=>{if(!isAdmin){toast("Only admins can manage members");return}const email=$("mmE").value.trim().toLowerCase();if(!email)return;
  const{error}=await sb.from("members").insert({email,name:$("mmN").value.trim(),role:$("mmR").value});if(error)return fail(error);
- $("mmE").value="";$("mmN").value="";await loadAll();drawMem();toast("Added "+email)};
+ $("mmE").value="";$("mmN").value="";await loadMembers();drawMem();toast("Added "+email)};
 
 /* ---------- administrator refresh ---------- */
 function restoreRefreshView(userId){

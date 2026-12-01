@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { optimizeTrackerMedia } = require("../scripts/tracker-optimize-media.js");
 
-const html = fs.readFileSync(path.join(__dirname, "..", "u2checking.html"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const source = html.slice(html.indexOf("async function isAnimatedImage("), html.indexOf("async function shrink("));
 const context = vm.createContext({ Uint8Array, DataView });
 vm.runInContext(source, context);
@@ -278,25 +278,33 @@ test("new media uploads use Supabase Storage with one-year caching and unique pa
 });
 
 test("re-rendering media reuses the unexpired signed URL", async () => {
-  let requests = 0;
+  let requests = 0, downloads = 0;
   const attributes = {};
   const image = {
-    dataset: { p: "pages/image.webp" }, isConnected: true, tagName: "IMG",
+    dataset: { p: "pages/image.webp" }, isConnected: true, tagName: "IMG", closest: () => null,
     getAttribute: name => attributes[name], setAttribute: (name, value) => { attributes[name] = value; },
   };
   const ctx = vm.createContext({
     B: "tracker-files", urlC: {}, urlPending: new Map(),
     document: { querySelectorAll: () => [image] },
+    URL: { createObjectURL: blob => "blob:" + blob.type, revokeObjectURL() {} },
+    fetch: async () => { downloads++; return { ok: true, blob: async () => ({ size: 12, type: "image/webp" }) }; },
     sb: { storage: { from: () => ({ createSignedUrls: async paths => {
       requests++; return { data: paths.map(path => ({ path, signedUrl: "https://example.test/signed" })), error: null };
     } }) } },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, console,
     toast: message => { throw new Error(message); },
   });
-  vm.runInContext(html.slice(html.indexOf("let mediaCacheKey="), html.indexOf("async function up(")), ctx);
+  vm.runInContext(html.slice(html.indexOf("let mediaCacheKey="), html.indexOf("async function uploadThumbnail(")), ctx);
+  ctx.restoreMediaUrls("user-1");
   await ctx.hydrate();
+  await new Promise(resolve => setImmediate(resolve));
   await ctx.hydrate();
+  await new Promise(resolve => setImmediate(resolve));
+  // Downloaded once, signed once: the image is cached as a blob rather than left pointing at the raw signed URL.
   assert.equal(requests, 1);
-  assert.equal(attributes.src, "https://example.test/signed");
+  assert.equal(downloads, 1);
+  assert.equal(attributes.src, "blob:image/webp");
 });
 
 test("only Supabase signed media URLs are restored from session storage", () => {
@@ -340,21 +348,25 @@ test("media URLs survive a reload in the same tab but stay scoped to the signed-
   };
   const base = "https://example.test", signed = base + "/storage/v1/object/sign/tracker-files/pages/image.webp?token=test";
   let requests = 0;
+  class MockURL extends URL {}
+  MockURL.createObjectURL = () => "blob:cached";
+  MockURL.revokeObjectURL = () => {};
   const createContext = image => {
     const ctx = vm.createContext({
-      SUPABASE_URL: base, B: "tracker-files", urlC: {}, urlPending: new Map(), sessionStorage: storage, console, URL,
+      SUPABASE_URL: base, B: "tracker-files", urlC: {}, urlPending: new Map(), sessionStorage: storage, console, URL: MockURL,
       document: { querySelectorAll: () => [image] },
+      fetch: async () => ({ ok: true, blob: async () => ({ size: 12, type: "image/webp" }) }),
       sb: { storage: { from: () => ({ createSignedUrls: async paths => {
         requests++; return { data: paths.map(path => ({ path, signedUrl: signed })), error: null };
       } }) } },
       toast: message => { throw new Error(message); },
     });
-    vm.runInContext(html.slice(html.indexOf("let mediaCacheKey="), html.indexOf("async function up(")), ctx);
+    vm.runInContext(html.slice(html.indexOf("let mediaCacheKey="), html.indexOf("async function uploadThumbnail(")), ctx);
     return ctx;
   };
   const image = () => {
     const attrs = {};
-    return { dataset: { p: "pages/image.webp" }, isConnected: true, tagName: "IMG",
+    return { dataset: { p: "pages/image.webp" }, isConnected: true, tagName: "IMG", closest: () => null,
       getAttribute: name => attrs[name], setAttribute: (name, value) => { attrs[name] = value; } };
   };
   const first = createContext(image());
@@ -382,10 +394,11 @@ test("media URLs survive a reload in the same tab but stay scoped to the signed-
 test("expired cached URLs are not reused, but loaded images are not replaced during redraw", async () => {
   const old = "https://example.test/old", fresh = "https://example.test/new";
   const attrs = { src: old };
-  const loaded = { dataset: { p: "page.webp" }, isConnected: true, tagName: "IMG", complete: true, naturalWidth: 100,
+  const loaded = { dataset: { p: "page.webp" }, isConnected: true, tagName: "IMG", complete: true, naturalWidth: 100, closest: () => null,
     getAttribute: name => attrs[name], setAttribute: (name, value) => { attrs[name] = value; } };
   const newAttrs = {};
-  const unloaded = { dataset: { p: "page.webp" }, isConnected: true, tagName: "IMG",
+  // A non-image attachment link: it still gets its signed URL assigned directly, unlike images, which are blob-cached.
+  const unloaded = { dataset: { p: "page.webp" }, isConnected: true, tagName: "A",
     getAttribute: name => newAttrs[name], setAttribute: (name, value) => { newAttrs[name] = value; } };
   let requests = 0, elements = [loaded];
   const ctx = vm.createContext({
@@ -403,7 +416,7 @@ test("expired cached URLs are not reused, but loaded images are not replaced dur
   await ctx.hydrate();
   assert.equal(requests, 1);
   assert.equal(attrs.src, old);
-  assert.equal(newAttrs.src, fresh);
+  assert.equal(newAttrs.href, fresh);
 });
 
 test("print media is removed after printing so redraws cannot reload it", () => {
