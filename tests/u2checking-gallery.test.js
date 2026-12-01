@@ -92,9 +92,18 @@ test("page image fills the viewport without hiding checklist controls", async ()
     its: () => [{ id: "item", text: "Point", done: false }], stat: () => ({ d: 0, n: 1, pc: 0 }),
     commentCounts: () => new Map(), filter: "all", pendingChecks: new Map(),
     commentIcon: "<svg></svg>", commentLabel: () => "Open comments", checkStatus: () => "",
-    esc: String, grow() {},
+    esc: String, grow() {}, annotationMarkup: () => "", annotationsVisible: true,
   });
+  vm.runInContext(section("const pageIcons=", "function commentCounts()"), renderContext);
   vm.runInContext(section("function renderMain()", "function grow("), renderContext);
+  renderContext.renderMain();
+  for (const label of ["Annotate", "Hide annotations", "Manage annotations", "Share", "Print", "Edit page", "Delete page"]) {
+    assert.match(rendered.innerHTML, new RegExp('aria-label="' + label + '" data-tooltip="' + label + '"><svg[^>]*aria-hidden="true">'));
+  }
+  renderContext.annotationsVisible = false;
+  renderContext.renderMain();
+  assert.match(rendered.innerHTML, /aria-label="Show annotations" data-tooltip="Show annotations"><svg/);
+  renderContext.annotationsVisible = true;
   renderContext.renderMain();
   assert.match(rendered.innerHTML, /class="image-toggle" id="shotToggle"[^>]*aria-expanded="false"/);
   assert.match(rendered.innerHTML, /<input type="checkbox" data-c=/);
@@ -117,7 +126,7 @@ test("page image fills the viewport without hiding checklist controls", async ()
 test("selecting a gallery page keeps mobile detail history when already open", async () => {
   const calls = [], main = { scrollTop: 200 };
   const context = vm.createContext({
-    cur: "1", notes: [{ id: "note" }], notesFor: "1",
+    cur: "1", notes: [{ id: "note" }], notesFor: "1", annotationCache: new Map(),
     mobile: { matches: true },
     document: { body: { classList: { contains: () => true } } },
     $: () => main,

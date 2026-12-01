@@ -10,3 +10,26 @@ node --test
 ```
 
 See `docs/` for the required Supabase setup and tracker maintenance details.
+
+To enable or upgrade shared page annotations, run
+[`supabase/tracker-annotations.sql`](supabase/tracker-annotations.sql) in the
+Supabase SQL editor. On an image page, choose **Annotate**, draw with a mouse,
+pen or touch, and save with **Save** or Ctrl+S (Cmd+S on Mac). Undo removes
+strokes made in the current editing session, using **Undo** or Ctrl+Z (Cmd+Z).
+Cancel discards unsaved strokes.
+
+Annotations are compact vector data, loaded for the selected page and saved
+separately from the original image. Each member draws on their own layer while
+seeing all members' layers. Different members can save simultaneously;
+conflicting edits to the same member's layer are rejected. Saving, reopening,
+or revisiting a page refreshes its layers. Replacing an image starts fresh
+layers. Existing annotations from before the layer upgrade remain visible as a
+read-only, unattributed layer. Annotations are not included in printouts or
+the existing text-only backup.
+
+Use **Hide annotations** or **Show annotations** to change visibility on this
+device for the current session; all layers remain visible in the editor.
+**Manage annotations** deletes an entire layer for everyone. Members can
+delete their own layer; admins can delete any layer, including earlier
+unattributed annotations. A small empty revision record remains to prevent
+stale editors from restoring deleted strokes.
