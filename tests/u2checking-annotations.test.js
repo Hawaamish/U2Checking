@@ -20,6 +20,7 @@ function setup(rows = [], user = "alice@example.com", admin = false) {
     setPointerCapture() {}, lastElementChild: { setAttribute() {} },
   });
   Object.assign(elements.zoomAnnotationCanvas, {
+    style: {},
     getBoundingClientRect: () => ({ left: 100, top: 50, width: 400, height: 200 }),
     setPointerCapture() {}, lastElementChild: { setAttribute() {} },
   });
@@ -86,7 +87,7 @@ test("mouse and touch strokes, undo, shortcuts, and save retain the original ima
   assert.equal(calls.length, 1);
   assert.equal(calls[0].name, "save_tracker_annotation_layer");
   assert.equal(calls[0].p_image_path, "image");
-  assert.equal(JSON.stringify(calls[0].p_strokes), JSON.stringify([{ color: "red", points: [[0, 0], [5000, 5000]] }]));
+  assert.equal(JSON.stringify(calls[0].p_strokes), JSON.stringify([{ color: "red", width: 6, points: [[0, 0], [5000, 5000]] }]));
   assert.match(context.annotationMarkup(page), /M0 0 L5000 5000/);
 });
 
@@ -174,8 +175,25 @@ test("zoom editing draws on the image, preserves drafts on cancel, and saves wit
   listeners.keydown({ key: "s", ctrlKey: true, preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls.length, 1);
-  assert.equal(JSON.stringify(calls[0].p_strokes), JSON.stringify([{ color: "red", points: [[2500, 2500], [5000, 5000]] }]));
+  assert.equal(JSON.stringify(calls[0].p_strokes), JSON.stringify([{ color: "red", width: 6, points: [[2500, 2500], [5000, 5000]] }]));
   assert.equal(modalOpened, false);
+});
+
+test("the selected size sets the stroke width and the cursor dot diameter", async () => {
+  const { context, page, elements } = setup();
+  elements.main.querySelector = () => ({ dataset: { page: "page" } });
+  await context.openAnnotation(page, true);
+  vm.runInContext('annotationEdit.width = 16; annotationEdit.color = "blue"', context);
+  context.updateAnnotationCursor();
+  const cursor = decodeURIComponent(elements.zoomAnnotationCanvas.style.cursor);
+  assert.match(cursor, /r="8" fill="#2166d1"/);
+  assert.match(cursor, /\) 11 11, crosshair$/);
+  const canvas = elements.zoomAnnotationCanvas;
+  context.bindAnnotationCanvas(canvas);
+  canvas.onpointerdown({ pointerId: 1, button: 0, clientX: 200, clientY: 100, currentTarget: canvas, preventDefault() {} });
+  assert.equal(vm.runInContext("annotationEdit.strokes[0].width", context), 16);
+  assert.match(canvas.innerHTML, /stroke-width="16"/);
+  assert.match(context.strokeMarkup([{ color: "red", points: [[1, 1]] }]), /stroke-width="3"/);
 });
 
 test("zoom editing reports an image that has not loaded", async () => {

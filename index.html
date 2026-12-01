@@ -117,9 +117,27 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .annotation-view-tools{display:none}
 .split.image-expanded .annotation-view-tools{display:flex;gap:6px;position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));z-index:1}
 .annotation-view-tools .icon-btn:first-child::after{left:0;transform:none}
-.zoom-edit-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:calc(100vw - 76px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}
-.zoom-edit-tools>div{display:flex;gap:4px;align-items:center}
-.zoom-edit-tools .btn{font-size:14px;padding:4px 8px}
+.zoom-edit-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 24px #18394f26,0 1px 3px #18394f1a;max-width:calc(100vw - 76px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));animation:tools-in .35s cubic-bezier(.2,.9,.3,1.2) both}
+.zoom-edit-tools .tool-group{display:flex;gap:4px;align-items:center}
+.zoom-edit-tools .tool-sep{width:1px;align-self:stretch;margin:4px 2px;background:var(--line)}
+.zoom-edit-tools .btn{font-size:14px;padding:5px 11px;border-radius:12px}
+.zoom-edit-tools .btn:not(:disabled):hover{transform:translateY(-1px)}
+.zoom-edit-tools .btn:not(:disabled):active{transform:scale(.95)}
+.zoom-edit-tools .pen{position:relative;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px #ffffffb3;transition:transform .2s cubic-bezier(.3,1.5,.5,1),box-shadow .2s ease}
+.zoom-edit-tools .pen:hover{transform:scale(1.15)}
+.zoom-edit-tools .pen:active{transform:scale(.92)}
+.zoom-edit-tools .pen[aria-pressed=true]{transform:scale(1.1);box-shadow:inset 0 0 0 2px #fffc,0 0 0 2px var(--card),0 0 0 4px var(--c)}
+.zoom-edit-tools .pen-size{position:relative;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:transparent;transition:background-color .2s ease,transform .2s cubic-bezier(.3,1.5,.5,1),box-shadow .2s ease}
+.zoom-edit-tools .pen-size::before{content:"";position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);border-radius:50%;background:var(--pen);transform:translate(-50%,-50%);transition:background-color .25s ease,transform .25s cubic-bezier(.3,1.6,.5,1)}
+.zoom-edit-tools .pen-size:hover{background:var(--acc2)}
+.zoom-edit-tools .pen-size:hover::before{transform:translate(-50%,-50%) scale(1.12)}
+.zoom-edit-tools .pen-size:active{transform:scale(.9)}
+.zoom-edit-tools .pen-size[aria-pressed=true]{background:var(--acc2);box-shadow:inset 0 0 0 2px var(--pen)}
+.zoom-edit-tools .pen-size[aria-pressed=true]::before{animation:dot-pop .3s cubic-bezier(.3,1.6,.5,1)}
+.zoom-edit-tools .pen:disabled,.zoom-edit-tools .pen-size:disabled{opacity:.5;pointer-events:none}
+@keyframes tools-in{from{opacity:0;transform:translateY(-10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes dot-pop{0%{transform:translate(-50%,-50%) scale(.4)}100%{transform:translate(-50%,-50%) scale(1)}}
+@media (prefers-reduced-motion:reduce){.zoom-edit-tools,.zoom-edit-tools *,.zoom-edit-tools *::before{animation:none!important;transition:none!important}}
 .split.image-expanded.annotating{padding-top:calc(70px + env(safe-area-inset-top,0px))}
 .split.image-expanded.annotating .shot{max-height:calc(100dvh - 90px)}
 @keyframes image-slide-in-left{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:translateX(0)}}
@@ -254,8 +272,6 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .annotation-toolbar h3{margin:0 auto 0 0}
 .pen{width:32px;height:32px;border:3px solid var(--card);border-radius:50%;box-shadow:0 0 0 1px var(--mute)}
 .pen[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
-.stroke-width{padding:0!important;border-radius:2px;transition:background-color .2s;font-size:0}
-.stroke-width:hover{background:var(--mute)!important;opacity:.6}
 .annotation-stage{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;background:#e6eeeb;border-radius:10px}
 .annotation-surface{position:relative;line-height:0;max-width:100%;max-height:100%}
 .annotation-surface img{display:block;max-width:100%;max-height:calc(100dvh - 180px);width:auto;height:auto}
@@ -1462,8 +1478,7 @@ async function addItems(pid,arr){
 /* ---------- page annotations ---------- */
 const annotationCache=new Map(),annotationLoads=new Map();
 const penColors={red:"#e53935",green:"#168a47",blue:"#2166d1"};
-const strokeWidths=[1,2,3,4,5];
-const pointSizes=[1,2,3,4];
+const penSizes=[3,6,10,16];
 let annotationEdit=null,annotationOpening=false,annotationsVisible=true,annotationManager=null,annotationManagerOpening=false;
 function validStrokes(strokes){
  return Array.isArray(strokes)&&strokes.every(s=>s&&Object.prototype.hasOwnProperty.call(penColors,s.color)&&(!s.hasOwnProperty("width")||(Number.isInteger(s.width)&&s.width>0))&&Array.isArray(s.points)&&s.points.length>0&&
@@ -1556,10 +1571,9 @@ $("annotationLayerList").onclick=e=>{
 };
 function updateAnnotationCursor(){
  if(!annotationEdit?.inline)return;
- const color=penColors[annotationEdit.color]||"#e53935";
- const cursorSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="'+color+'"/></svg>';
- const cursorUrl='url(\'data:image/svg+xml;utf-8,'+encodeURIComponent(cursorSvg)+'\')';
- $("zoomAnnotationCanvas").style.cursor=cursorUrl+' 12 12, auto';
+ const color=penColors[annotationEdit.color]||"#e53935",size=annotationEdit.width,box=size+6,c=box/2;
+ const cursorSvg='<svg xmlns="http://www.w3.org/2000/svg" width="'+box+'" height="'+box+'" viewBox="0 0 '+box+' '+box+'"><circle cx="'+c+'" cy="'+c+'" r="'+(size/2)+'" fill="'+color+'" stroke="#fff" stroke-width="1.5"/></svg>';
+ $("zoomAnnotationCanvas").style.cursor='url(\'data:image/svg+xml;utf-8,'+encodeURIComponent(cursorSvg)+'\') '+c+' '+c+', crosshair';
 }
 function renderAnnotationEditor(){
  const prefix=annotationEdit.inline?"zoomAnnotation":"annotation";
@@ -1593,7 +1607,7 @@ async function openAnnotation(page,inline=false){
   const own=entry.layers.find(layer=>layer.owner===me);
   const strokes=own?.imagePath===page.image_path?own.strokes.slice():[];
   const otherMarkup=entry.layers.filter(layer=>layer.owner!==me&&layer.imagePath===page.image_path).map(layer=>strokeMarkup(layer.strokes)).join("");
-  annotationEdit={pageId:page.id,imagePath:page.image_path,revision:own?.revision||0,strokes,startLength:strokes.length,otherMarkup,color:"red",width:3,pointSize:2,pointer:null,saving:false,inline};
+  annotationEdit={pageId:page.id,imagePath:page.image_path,revision:own?.revision||0,strokes,startLength:strokes.length,otherMarkup,color:"red",width:penSizes[1],pointer:null,saving:false,inline};
   if(inline){draw(true);renderAnnotationEditor();$("zoomAnnotationCancel").focus()}
   else{
    document.querySelectorAll("#annotationM .pen").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.color==="red")));
@@ -1863,19 +1877,13 @@ function renderMain(){
  if(!p){patchMarkup(m,'<button class="btn mobile-back" id="mobileBack">← Pages</button><div class="panel empty"><div style="font-size:40px">🗂️</div><p>No pages yet.</p></div>');return}
  const imageExpanded=m.querySelector(".split.image-expanded")?.dataset.page===String(p.id);
  const editing=!!(imageExpanded&&annotationEdit?.inline&&annotationEdit.pageId===p.id&&annotationEdit.imagePath===p.image_path);
- const zoomTools=editing?'<div class="zoom-edit-tools" role="group" aria-label="Drawing tools">'+
-  '<div style="display:flex;gap:4px;align-items:center">'+
-  '<span style="font-size:12px;color:var(--mute);font-weight:600">Color:</span>'+
-  Object.entries(penColors).map(([color,value])=>'<button class="pen" type="button" data-zoom-color="'+color+'" aria-label="'+color[0].toUpperCase()+color.slice(1)+' pen" aria-pressed="'+(annotationEdit.color===color)+'" style="background:'+value+'"'+(annotationEdit.saving?" disabled":"")+'></button>').join("")+
-  '</div>'+
-  '<div style="display:flex;gap:4px;align-items:center">'+
-  '<span style="font-size:12px;color:var(--mute);font-weight:600">Width:</span>'+
-  strokeWidths.map(w=>'<button class="stroke-width" type="button" data-zoom-width="'+w+'" aria-label="Stroke width '+w+'" aria-pressed="'+(annotationEdit.width===w)+'" style="width:'+w*4+'px;height:16px;border:1px solid var(--line);border-radius:2px;background:'+(annotationEdit.width===w?'var(--acc)':'transparent')+';cursor:pointer"'+(annotationEdit.saving?" disabled":"")+'></button>').join("")+
-  '</div>'+
-  '<div style="display:flex;gap:4px;align-items:center">'+
-  '<span style="font-size:12px;color:var(--mute);font-weight:600">Point Size:</span>'+
-  pointSizes.map(ps=>'<button class="point-size" type="button" data-zoom-point-size="'+ps+'" aria-label="Point size '+ps+'" aria-pressed="'+(annotationEdit.pointSize===ps)+'" style="width:'+ps*6+'px;height:'+ps*6+'px;border-radius:50%;border:1px solid var(--line);background:'+(annotationEdit.pointSize===ps?penColors[annotationEdit.color]:penColors[annotationEdit.color]+'33')+';cursor:pointer"'+(annotationEdit.saving?" disabled":"")+'></button>').join("")+
-  '</div>'+
+ const zoomTools=editing?'<div class="zoom-edit-tools" role="group" aria-label="Drawing tools" style="--pen:'+penColors[annotationEdit.color]+'">'+
+  '<div class="tool-group" role="group" aria-label="Pen color">'+
+  Object.entries(penColors).map(([color,value])=>'<button class="pen" type="button" data-zoom-color="'+color+'" aria-label="'+color[0].toUpperCase()+color.slice(1)+' pen" title="'+color[0].toUpperCase()+color.slice(1)+'" aria-pressed="'+(annotationEdit.color===color)+'" style="--c:'+value+'"'+(annotationEdit.saving?" disabled":"")+'></button>').join("")+
+  '</div><span class="tool-sep" aria-hidden="true"></span>'+
+  '<div class="tool-group" role="group" aria-label="Pen size">'+
+  penSizes.map(size=>'<button class="pen-size" type="button" data-zoom-width="'+size+'" aria-label="Pen size '+size+' pixels" title="'+size+' px" aria-pressed="'+(annotationEdit.width===size)+'" style="--d:'+size+'px"'+(annotationEdit.saving?" disabled":"")+'></button>').join("")+
+  '</div><span class="tool-sep" aria-hidden="true"></span>'+
   '<button class="btn" id="zoomAnnotationUndo" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||annotationEdit.strokes.length<=annotationEdit.startLength?" disabled":"")+'>Undo</button><button class="btn" id="zoomAnnotationCancel" type="button"'+(annotationEdit.saving?" disabled":"")+'>Cancel</button><button class="btn pri" id="zoomAnnotationSave" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||annotationEdit.strokes.length===annotationEdit.startLength?" disabled":"")+'>Save</button></div>':
   '<button class="btn icon-btn" id="zoomAnnotate" type="button" aria-label="Annotate" data-tooltip="Annotate">'+pageIcon("annotate")+'</button><button class="btn icon-btn" type="button" data-annotation-visibility aria-label="'+(annotationsVisible?"Hide":"Show")+' annotations" data-tooltip="'+(annotationsVisible?"Hide":"Show")+' annotations">'+pageIcon(annotationsVisible?"hide":"show")+'</button><button class="btn icon-btn" id="zoomManageAnnotations" type="button" aria-label="Manage annotations" data-tooltip="Manage annotations">'+pageIcon("layers")+'</button>';
  const A=its(p.id),s=stat(p),counts=commentCounts();
@@ -2011,13 +2019,13 @@ $("main").onclick=async e=>{
  if(d.th){openComments(d.th);return}
  if(t.id==="bAnnotate"||t.id==="zoomAnnotate"){await openAnnotation(p,t.id==="zoomAnnotate");return}
  if(d.zoomColor&&annotationEdit?.inline&&!annotationEdit.saving){
-  annotationEdit.color=d.zoomColor;updateAnnotationCursor();$("main").querySelectorAll("[data-zoom-color]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));$("main").querySelectorAll("[data-zoom-point-size]").forEach(b=>{b.style.background=b.getAttribute("aria-pressed")==="true"?penColors[annotationEdit.color]:penColors[annotationEdit.color]+'33'});return;
+  annotationEdit.color=d.zoomColor;updateAnnotationCursor();
+  t.closest(".zoom-edit-tools").style.setProperty("--pen",penColors[d.zoomColor]);
+  $("main").querySelectorAll("[data-zoom-color]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));return;
  }
  if(d.zoomWidth&&annotationEdit?.inline&&!annotationEdit.saving){
-  annotationEdit.width=Number(d.zoomWidth);$("main").querySelectorAll("[data-zoom-width]").forEach(b=>{b.setAttribute("aria-pressed",String(b===t));b.style.background=b===t?'var(--acc)':'transparent'});return;
- }
- if(d.zoomPointSize&&annotationEdit?.inline&&!annotationEdit.saving){
-  annotationEdit.pointSize=Number(d.zoomPointSize);$("main").querySelectorAll("[data-zoom-point-size]").forEach(b=>{b.setAttribute("aria-pressed",String(b===t));b.style.background=b===t?penColors[annotationEdit.color]:penColors[annotationEdit.color]+'33'});return;
+  annotationEdit.width=Number(d.zoomWidth);updateAnnotationCursor();
+  $("main").querySelectorAll("[data-zoom-width]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));return;
  }
  if(t.id==="zoomAnnotationUndo"){undoAnnotation();return}
  if(t.id==="zoomAnnotationCancel"){closeAnnotation();return}
