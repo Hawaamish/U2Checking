@@ -10,14 +10,20 @@ const source = html.slice(html.indexOf("/* ---------- page annotations ---------
 function setup(rows = [], user = "alice@example.com", admin = false) {
   const listeners = {}, messages = [], calls = [];
   const elements = {};
-  for (const id of ["annotationM", "annotationImage", "annotationCanvas", "annotationUndo", "annotationSave", "annotationCancel", "bAnnotate", "annotationManageM", "annotationLayerList", "annotationManageClose", "bManageAnnotations"]) {
+  for (const id of ["annotationM", "annotationImage", "annotationCanvas", "annotationUndo", "annotationSave", "annotationCancel", "bAnnotate", "zoomAnnotate", "zoomAnnotationCanvas", "zoomAnnotationUndo", "zoomAnnotationSave", "zoomAnnotationCancel", "annotationManageM", "annotationLayerList", "annotationManageClose", "bManageAnnotations", "zoomManageAnnotations"]) {
     elements[id] = { classList: { add() {}, remove() {} }, focus() {}, removeAttribute() {} };
   }
+  elements.main = { querySelector: () => null };
   Object.assign(elements.annotationImage, { complete: true, naturalWidth: 100 });
   Object.assign(elements.annotationCanvas, {
     getBoundingClientRect: () => ({ left: 10, top: 20, width: 200, height: 100 }),
     setPointerCapture() {}, lastElementChild: { setAttribute() {} },
   });
+  Object.assign(elements.zoomAnnotationCanvas, {
+    getBoundingClientRect: () => ({ left: 100, top: 50, width: 400, height: 200 }),
+    setPointerCapture() {}, lastElementChild: { setAttribute() {} },
+  });
+  elements.shotToggle = { querySelector: () => ({ complete: true, naturalWidth: 100 }) };
   const page = { id: "page", image_path: "image" };
   const sb = {
     from: () => ({ select: () => ({ eq: () => ({ order: async () => ({ data: structuredClone(rows), error: null }) }) }) }),
@@ -40,7 +46,7 @@ function setup(rows = [], user = "alice@example.com", admin = false) {
     $: id => elements[id], P: () => page, sb, me: user, isAdmin: admin, nm: owner => owner, esc: value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),
     pushMobileLayer() {}, closeMobileLayer: (_key, close) => close(), allRows: query => query(false), toast: message => messages.push(message),
     draw() {}, confirm: () => true, fetchImageBlob: async () => ({}), cachedImageUrl: () => "blob:test",
-    document: { querySelectorAll: () => [], addEventListener: (name, fn) => { listeners[name] = fn; } },
+    document: { querySelector: () => null, querySelectorAll: () => [], addEventListener: (name, fn) => { listeners[name] = fn; } },
     window: { addEventListener: (name, fn) => { listeners[name] = fn; } },
   });
   vm.runInContext(source, context);
@@ -132,6 +138,52 @@ test("visibility hides all layers without changing saved data or the editor", as
   vm.runInContext("annotationsVisible=true", context);
   assert.equal((context.annotationMarkup(page).match(/<path/g) || []).length, 2);
   assert.equal(rows[0].strokes.length, 1);
+});
+
+test("closing annotation dialogs returns focus to their zoom controls", async () => {
+  const { context, page, elements } = setup();
+  const focused = [];
+  elements.main.querySelector = () => ({});
+  elements.zoomAnnotate.focus = () => focused.push("annotate");
+  elements.zoomManageAnnotations.focus = () => focused.push("manage");
+  await context.openAnnotation(page);
+  context.closeAnnotation();
+  await context.openAnnotationManager(page);
+  context.closeAnnotationManager();
+  assert.deepEqual(focused, ["annotate", "manage"]);
+});
+
+test("zoom editing draws on the image, preserves drafts on cancel, and saves without the modal", async () => {
+  const { context, page, elements, listeners, calls } = setup();
+  elements.main.querySelector = () => ({ dataset: { page: "page" } });
+  let modalOpened = false;
+  elements.annotationM.classList.add = () => { modalOpened = true; };
+  context.fetchImageBlob = () => { throw new Error("Zoom editing should reuse the displayed image"); };
+  await context.openAnnotation(page, true);
+  assert.equal(modalOpened, false);
+  context.bindAnnotationCanvas(elements.zoomAnnotationCanvas);
+  const canvas = elements.zoomAnnotationCanvas;
+  const pointer = (x, y) => ({ pointerId: 1, button: 0, clientX: x, clientY: y, currentTarget: canvas, preventDefault() {} });
+  canvas.onpointerdown(pointer(200, 100));
+  canvas.onpointermove(pointer(300, 150));
+  canvas.onpointerup(pointer(300, 150));
+  assert.equal(elements.zoomAnnotationSave.disabled, false);
+  context.confirm = () => false;
+  assert.equal(context.closeAnnotation(), false);
+  assert.match(canvas.innerHTML, /M2500 2500/);
+  listeners.keydown({ key: "s", ctrlKey: true, preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.length, 1);
+  assert.equal(JSON.stringify(calls[0].p_strokes), JSON.stringify([{ color: "red", points: [[2500, 2500], [5000, 5000]] }]));
+  assert.equal(modalOpened, false);
+});
+
+test("zoom editing reports an image that has not loaded", async () => {
+  const { context, page, elements, messages } = setup();
+  elements.main.querySelector = () => ({ dataset: { page: "page" } });
+  elements.shotToggle.querySelector = () => ({ complete: false, naturalWidth: 0 });
+  await context.openAnnotation(page, true);
+  assert.match(messages[0], /Wait for the page image/);
 });
 
 test("members can delete their own layer; admins can delete other and earlier layers", async () => {

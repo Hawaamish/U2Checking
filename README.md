@@ -33,3 +33,6 @@ device for the current session; all layers remain visible in the editor.
 delete their own layer; admins can delete any layer, including earlier
 unattributed annotations. A small empty revision record remains to prevent
 stale editors from restoring deleted strokes.
+The annotate, visibility and layer-management controls are also available
+when the page image is enlarged. In the enlarged view, drawing takes place
+directly on the image; use Save or Cancel to finish.

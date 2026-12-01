@@ -43,7 +43,7 @@ test("gallery identifies the selected page and escapes page labels", () => {
 
 test("page image fills the viewport without hiding checklist controls", async () => {
   const splitClasses = new Set(), attributes = { "aria-expanded": "false" };
-  let restoredFocus = false;
+  let restoredFocus = false, annotated = 0, managed = 0;
   const split = {
     classList: { toggle: (name, enabled) => enabled ? splitClasses.add(name) : splitClasses.delete(name) },
     querySelector: () => button,
@@ -60,8 +60,9 @@ test("page image fills the viewport without hiding checklist controls", async ()
     $: id => id === "main" ? main : {},
     P: () => ({}), closeMobileLayer() {}, backToPages() {},
     openComments() {}, addOne() {}, doPrint() {}, share() {}, openModal() {},
+    openAnnotation: async () => { annotated++; }, openAnnotationManager: async () => { managed++; },
     confirm: () => false, toast() {}, fail() {}, scheduleSync() {}, rmFiles() {},
-    sb: {},
+    sb: {}, annotationEdit: null,
   });
   vm.runInContext(section('$("main").onclick=async e=>{', '$("main").onchange='), context);
   await main.onclick({ target: { closest: () => button } });
@@ -76,6 +77,10 @@ test("page image fills the viewport without hiding checklist controls", async ()
   await main.onclick({ target: { closest: () => button } });
   assert.equal(attributes["aria-expanded"], "true");
   assert.equal(splitClasses.has("image-expanded"), true);
+  await main.onclick({ target: { closest: () => ({ id: "zoomAnnotate", dataset: {} }) } });
+  await main.onclick({ target: { closest: () => ({ id: "zoomManageAnnotations", dataset: {} }) } });
+  assert.equal(annotated, 1);
+  assert.equal(managed, 1);
   await main.onclick({ target: { closest: () => button } });
   assert.equal(attributes["aria-expanded"], "false");
   assert.equal(attributes["aria-label"], "Enlarge page image");
@@ -92,7 +97,7 @@ test("page image fills the viewport without hiding checklist controls", async ()
     its: () => [{ id: "item", text: "Point", done: false }], stat: () => ({ d: 0, n: 1, pc: 0 }),
     commentCounts: () => new Map(), filter: "all", pendingChecks: new Map(),
     commentIcon: "<svg></svg>", commentLabel: () => "Open comments", checkStatus: () => "",
-    esc: String, grow() {}, annotationMarkup: () => "", annotationsVisible: true,
+    esc: String, grow() {}, annotationMarkup: () => "", annotationsVisible: true, annotationEdit: null,
   });
   vm.runInContext(section("const pageIcons=", "function commentCounts()"), renderContext);
   vm.runInContext(section("function renderMain()", "function grow("), renderContext);
@@ -114,6 +119,7 @@ test("page image fills the viewport without hiding checklist controls", async ()
   renderContext.renderMain();
   assert.match(rendered.innerHTML, /class="split image-expanded" data-page="page"/);
   assert.match(rendered.innerHTML, /aria-expanded="true" aria-label="Close enlarged image view"/);
+  assert.match(rendered.innerHTML, /class="annotation-view-tools"[^>]*>[\s\S]*id="zoomAnnotate"[\s\S]*data-annotation-visibility[\s\S]*id="zoomManageAnnotations"/);
   pageId = "another-page";
   renderContext.renderMain();
   assert.match(rendered.innerHTML, /class="split" data-page="another-page"/);
@@ -126,7 +132,7 @@ test("page image fills the viewport without hiding checklist controls", async ()
 test("selecting a gallery page keeps mobile detail history when already open", async () => {
   const calls = [], main = { scrollTop: 200 };
   const context = vm.createContext({
-    cur: "1", notes: [{ id: "note" }], notesFor: "1", annotationCache: new Map(),
+    cur: "1", notes: [{ id: "note" }], notesFor: "1", annotationCache: new Map(), annotationEdit: null,
     mobile: { matches: true },
     document: { body: { classList: { contains: () => true } } },
     $: () => main,
@@ -141,6 +147,26 @@ test("selecting a gallery page keeps mobile detail history when already open", a
   assert.equal(context.notesFor, null);
   assert.equal(main.scrollTop, 0);
   assert.deepEqual(calls, ["draw", "notes", "draw"]);
+});
+
+test("mobile back closes comments without discarding inline annotation drafts", () => {
+  let handler, closed = 0, discarded = 0, restores = 0;
+  const context = vm.createContext({
+    window: { matchMedia: () => ({ matches: true }), addEventListener: (_type, fn) => { handler = fn; } },
+    uuid: () => "nav", history: { go: () => { restores++; } },
+    annotationEdit: { inline: true, saving: false, strokes: [1], startLength: 0 },
+    annotationManager: null, commentSending: false, recStarting: false, pageSaving: false, rec: null,
+    confirm: () => false, closeAnnotation: () => { discarded++; }, toast() {},
+  });
+  vm.runInContext(section("const mobile=window.matchMedia", "function showMobileDetail("), context);
+  context.closeComment = () => { closed++; };
+  vm.runInContext('mobileLayers.push({key:"detail",close(){}},{key:"comment",close:closeComment});mobileDepth=2', context);
+  handler({ state: { trackerNav: { token: "nav", depth: 1 } } });
+  assert.equal(closed, 1);
+  assert.equal(discarded, 0);
+  handler({ state: { trackerNav: { token: "nav", depth: 0 } } });
+  assert.equal(restores, 1);
+  assert.equal(discarded, 0);
 });
 
 test("page list highlights general comments for each page independently", () => {
