@@ -1463,9 +1463,10 @@ async function addItems(pid,arr){
 const annotationCache=new Map(),annotationLoads=new Map();
 const penColors={red:"#e53935",green:"#168a47",blue:"#2166d1"};
 const strokeWidths=[1,2,3,4,5];
+const pointSizes=[1,2,3,4];
 let annotationEdit=null,annotationOpening=false,annotationsVisible=true,annotationManager=null,annotationManagerOpening=false;
 function validStrokes(strokes){
- return Array.isArray(strokes)&&strokes.every(s=>s&&Object.prototype.hasOwnProperty.call(penColors,s.color)&&Number.isInteger(s.width)&&s.width>0&&Array.isArray(s.points)&&s.points.length>0&&
+ return Array.isArray(strokes)&&strokes.every(s=>s&&Object.prototype.hasOwnProperty.call(penColors,s.color)&&(!s.hasOwnProperty("width")||(Number.isInteger(s.width)&&s.width>0))&&Array.isArray(s.points)&&s.points.length>0&&
   s.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<=10000)));
 }
 function strokeMarkup(strokes){
@@ -1592,7 +1593,7 @@ async function openAnnotation(page,inline=false){
   const own=entry.layers.find(layer=>layer.owner===me);
   const strokes=own?.imagePath===page.image_path?own.strokes.slice():[];
   const otherMarkup=entry.layers.filter(layer=>layer.owner!==me&&layer.imagePath===page.image_path).map(layer=>strokeMarkup(layer.strokes)).join("");
-  annotationEdit={pageId:page.id,imagePath:page.image_path,revision:own?.revision||0,strokes,startLength:strokes.length,otherMarkup,color:"red",width:3,pointer:null,saving:false,inline};
+  annotationEdit={pageId:page.id,imagePath:page.image_path,revision:own?.revision||0,strokes,startLength:strokes.length,otherMarkup,color:"red",width:3,pointSize:2,pointer:null,saving:false,inline};
   if(inline){draw(true);renderAnnotationEditor();$("zoomAnnotationCancel").focus()}
   else{
    document.querySelectorAll("#annotationM .pen").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.color==="red")));
@@ -1871,6 +1872,10 @@ function renderMain(){
   '<span style="font-size:12px;color:var(--mute);font-weight:600">Width:</span>'+
   strokeWidths.map(w=>'<button class="stroke-width" type="button" data-zoom-width="'+w+'" aria-label="Stroke width '+w+'" aria-pressed="'+(annotationEdit.width===w)+'" style="width:'+w*4+'px;height:16px;border:1px solid var(--line);border-radius:2px;background:'+(annotationEdit.width===w?'var(--acc)':'transparent')+';cursor:pointer"'+(annotationEdit.saving?" disabled":"")+'></button>').join("")+
   '</div>'+
+  '<div style="display:flex;gap:4px;align-items:center">'+
+  '<span style="font-size:12px;color:var(--mute);font-weight:600">Point Size:</span>'+
+  pointSizes.map(ps=>'<button class="point-size" type="button" data-zoom-point-size="'+ps+'" aria-label="Point size '+ps+'" aria-pressed="'+(annotationEdit.pointSize===ps)+'" style="width:'+ps*6+'px;height:'+ps*6+'px;border-radius:50%;border:1px solid var(--line);background:'+(annotationEdit.pointSize===ps?penColors[annotationEdit.color]:penColors[annotationEdit.color]+'33')+';cursor:pointer"'+(annotationEdit.saving?" disabled":"")+'></button>').join("")+
+  '</div>'+
   '<button class="btn" id="zoomAnnotationUndo" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||annotationEdit.strokes.length<=annotationEdit.startLength?" disabled":"")+'>Undo</button><button class="btn" id="zoomAnnotationCancel" type="button"'+(annotationEdit.saving?" disabled":"")+'>Cancel</button><button class="btn pri" id="zoomAnnotationSave" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||annotationEdit.strokes.length===annotationEdit.startLength?" disabled":"")+'>Save</button></div>':
   '<button class="btn icon-btn" id="zoomAnnotate" type="button" aria-label="Annotate" data-tooltip="Annotate">'+pageIcon("annotate")+'</button><button class="btn icon-btn" type="button" data-annotation-visibility aria-label="'+(annotationsVisible?"Hide":"Show")+' annotations" data-tooltip="'+(annotationsVisible?"Hide":"Show")+' annotations">'+pageIcon(annotationsVisible?"hide":"show")+'</button><button class="btn icon-btn" id="zoomManageAnnotations" type="button" aria-label="Manage annotations" data-tooltip="Manage annotations">'+pageIcon("layers")+'</button>';
  const A=its(p.id),s=stat(p),counts=commentCounts();
@@ -2006,10 +2011,13 @@ $("main").onclick=async e=>{
  if(d.th){openComments(d.th);return}
  if(t.id==="bAnnotate"||t.id==="zoomAnnotate"){await openAnnotation(p,t.id==="zoomAnnotate");return}
  if(d.zoomColor&&annotationEdit?.inline&&!annotationEdit.saving){
-  annotationEdit.color=d.zoomColor;updateAnnotationCursor();$("main").querySelectorAll("[data-zoom-color]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));return;
+  annotationEdit.color=d.zoomColor;updateAnnotationCursor();$("main").querySelectorAll("[data-zoom-color]").forEach(b=>b.setAttribute("aria-pressed",String(b===t)));$("main").querySelectorAll("[data-zoom-point-size]").forEach(b=>{b.style.background=b.getAttribute("aria-pressed")==="true"?penColors[annotationEdit.color]:penColors[annotationEdit.color]+'33'});return;
  }
  if(d.zoomWidth&&annotationEdit?.inline&&!annotationEdit.saving){
   annotationEdit.width=Number(d.zoomWidth);$("main").querySelectorAll("[data-zoom-width]").forEach(b=>{b.setAttribute("aria-pressed",String(b===t));b.style.background=b===t?'var(--acc)':'transparent'});return;
+ }
+ if(d.zoomPointSize&&annotationEdit?.inline&&!annotationEdit.saving){
+  annotationEdit.pointSize=Number(d.zoomPointSize);$("main").querySelectorAll("[data-zoom-point-size]").forEach(b=>{b.setAttribute("aria-pressed",String(b===t));b.style.background=b===t?penColors[annotationEdit.color]:penColors[annotationEdit.color]+'33'});return;
  }
  if(t.id==="zoomAnnotationUndo"){undoAnnotation();return}
  if(t.id==="zoomAnnotationCancel"){closeAnnotation();return}
