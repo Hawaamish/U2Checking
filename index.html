@@ -446,6 +446,19 @@ body:has(#commentM.show) #dockBtn[aria-pressed=true]::after{background:var(--sun
 .pj-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pj-row input,.pj-row select{font:15px var(--ui)}.pj-name{flex:1;min-width:120px}
 .notif-proj{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:6px;font:600 12px/1.4 var(--ui);background:color-mix(in srgb,var(--pc) 14%,transparent);color:color-mix(in srgb,var(--pc) 75%,#333)}
 :root[data-theme=dark] .notif-proj{color:color-mix(in srgb,var(--pc) 55%,#fff)}
+/* ---- live text formatting (bold / highlight) ---- */
+strong{font-weight:800}
+mark.hl{background:#fff176;color:#1d1d1d;padding:0 3px;border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+:root[data-theme=dark] mark.hl{background:#f3c25a;color:#2b2200}
+/* live editing view: same glyph widths as the textarea, so the caret stays aligned */
+.lv-b{font-weight:inherit!important;-webkit-text-stroke:.045em currentColor}
+mark.lv-h{background:#fff176;color:inherit;border-radius:3px}
+:root[data-theme=dark] mark.lv-h{background:rgba(243,194,90,.4)}
+.ir{position:relative}
+.ir .rich{position:absolute;pointer-events:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.it.done .ir .rich{text-decoration:line-through;color:var(--mute)}
+.ir textarea.has-fmt{color:transparent!important;caret-color:var(--ink)}
+.ir textarea.has-fmt:focus{background:transparent}
 </style>
 </head>
 <body>
@@ -523,7 +536,6 @@ body:has(#commentM.show) #dockBtn[aria-pressed=true]::after{background:var(--sun
   <span class="color-dot" id="annotationColorDot" aria-hidden="true"></span>
   <button class="btn icon-btn" id="annotationEraser" type="button" aria-pressed="false" aria-label="Eraser" data-tooltip="Eraser (Esc to exit)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
   <input type="range" id="eraserSize" min="8" max="40" value="14" title="Eraser size ( [ and ] )" aria-label="Eraser size" style="width:80px">
-  <button class="btn" id="annotationClear" type="button" title="Remove all of your strokes (can be undone)">Clear</button>
   <button class="btn" id="annotationUndo" type="button">Undo</button>
   <button class="btn" id="annotationCancel" type="button">Cancel</button>
   <button class="btn pri" id="annotationSave" type="button">Save</button>
@@ -594,7 +606,7 @@ body:has(#commentM.show) #dockBtn[aria-pressed=true]::after{background:var(--sun
   <div class="comment-files" id="commentFiles"></div>
   <label for="commentText">Your message</label>
   <div class="comment-editor"><div class="comment-highlight" id="commentHighlight" dir="auto" aria-hidden="true"></div>
-   <textarea id="commentText" rows="2" dir="auto" placeholder="Message…" aria-controls="mentionOptions" aria-expanded="false" aria-autocomplete="list"></textarea></div>
+   <textarea id="commentText" rows="2" dir="auto" placeholder="Message…  (Ctrl+B bold · Ctrl+Shift+H highlight)" aria-controls="mentionOptions" aria-expanded="false" aria-autocomplete="list"></textarea></div>
   <input type="file" id="commentInput" accept="image/*,.pdf,.txt,.csv,.md,.json" multiple hidden>
   <div id="chatMonitor" hidden><div class="mic-level"><label for="micLevel">Input level</label><meter id="micLevel" min="0" max="1" value="0">0</meter></div></div>
   <small id="micFeedback" class="chat-status" role="status"></small>
@@ -2199,7 +2211,7 @@ function renderMentionText(text){
   html+=member?'<span class="mention" style="--c:'+esc(memberColor(member.email))+'">@'+esc(nm(member.email))+'</span>':esc(match[0]);
   offset=match.index+match[0].length;
  }
- return html+esc(text.slice(offset));
+ return fmtHtml(html+esc(text.slice(offset)));
 }
 function renderCommentThread(scrollToLatest=false){
  const L=notes.filter(n=>n.item_id===threadItemId(commentItem)),thread=$("commentThread");
@@ -2241,7 +2253,7 @@ function renderMain(){
  const zoomTools=editing?'<div class="zoom-edit-tools" role="group" aria-label="Drawing tools">'+
   '<span class="color-dot" style="--dot:'+annotationEdit.color+'" aria-hidden="true"></span>'+
   '<button class="btn icon-btn" id="zoomAnnotationEraser" type="button" aria-pressed="'+annotationEdit.eraser+'" aria-label="Eraser" data-tooltip="Eraser (Esc to exit)">'+pageIcon("eraser")+'</button>'+
-  '<button class="btn" id="zoomAnnotationClear" type="button" title="Remove all of your strokes (can be undone)">Clear</button><button class="btn" id="zoomAnnotationUndo" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)||!annotationEdit.history.length?" disabled":"")+'>Undo</button><button class="btn" id="zoomAnnotationCancel" type="button"'+(annotationEdit.saving?" disabled":"")+'>Cancel</button><button class="btn pri" id="zoomAnnotationSave" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)?" disabled":"")+'>Save</button></div>':
+  '<button class="btn" id="zoomAnnotationUndo" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)||!annotationEdit.history.length?" disabled":"")+'>Undo</button><button class="btn" id="zoomAnnotationCancel" type="button"'+(annotationEdit.saving?" disabled":"")+'>Cancel</button><button class="btn pri" id="zoomAnnotationSave" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)?" disabled":"")+'>Save</button></div>':
   '<button class="btn icon-btn" id="zoomAnnotate" type="button" aria-label="Annotate" data-tooltip="Annotate">'+pageIcon("annotate")+'</button><button class="btn icon-btn" type="button" data-annotation-visibility aria-label="'+(annotationsVisible?"Hide":"Show")+' annotations" data-tooltip="'+(annotationsVisible?"Hide":"Show")+' annotations">'+pageIcon(annotationsVisible?"hide":"show")+'</button><button class="btn icon-btn" id="zoomManageAnnotations" type="button" aria-label="Manage annotations" data-tooltip="Manage annotations">'+pageIcon("layers")+'</button>';
  const A=its(p.id),s=stat(p),counts=commentCounts();
  const list=A.map((it,i)=>({it,i})).filter(({it})=>filter==="all"||(filter==="open"?!it.done:it.done));
@@ -2250,7 +2262,7 @@ function renderMain(){
  '<div class="split'+(imageExpanded?" image-expanded":"")+(editing?" annotating":"")+'" data-page="'+esc(p.id)+'">'+(p.image_path?'<div><button class="image-toggle" id="shotToggle" type="button" aria-expanded="'+imageExpanded+'" aria-label="'+(editing?"Page image drawing area":imageExpanded?"Close enlarged image view":"Enlarge page image")+'"><img class="shot" data-p="'+esc(p.image_path)+'" alt=""><svg id="zoomAnnotationCanvas" class="annotation-overlay'+(editing?" annotation-drawing":"")+'" viewBox="0 0 10000 10000" preserveAspectRatio="none" '+(editing?'aria-label="Drawing area"':'aria-hidden="true"')+'>'+(editing?annotationEdit.otherMarkup+strokeMarkup(annotationEdit.strokes,annotationEdit.color):annotationMarkup(p))+'</svg></button></div>':'<div class="empty">No image</div>')+
  '<div><div class="chips">'+["all","open","done"].map(f=>'<button class="chip'+(filter===f?" on":"")+'" data-f="'+f+'">'+f[0].toUpperCase()+f.slice(1)+'</button>').join("")+'</div><p class="reorder-hint">'+(filter==="all"?"Drag the grip to reorder, or use the up and down arrow keys.":"Show all points to reorder them.")+'</p><div data-item-list>'+
  (list.map(({it,i})=>{const c=counts.get(it.id)||0;
-  return '<div class="it'+(it.done?" done":"")+'" data-item-row="'+esc(it.id)+'"><div class="ir"><button class="drag-handle" type="button" data-drag="'+esc(it.id)+'" aria-label="Reorder point '+(i+1)+'" title="Drag to reorder; use arrow keys to move"'+(filter!=="all"||A.length<2||reorderSaving?" disabled":"")+'>⠿</button><span class="n">'+(i+1)+'</span><input type="checkbox" data-c="'+it.id+'" aria-label="Mark point '+(i+1)+' as checked"'+(it.done?" checked":"")+(pendingChecks.has(it.id)?" disabled":"")+'><textarea rows="1" dir="auto" data-t="'+it.id+'">'+esc(it.text)+'</textarea>'+
+  return '<div class="it'+(it.done?" done":"")+'" data-item-row="'+esc(it.id)+'"><div class="ir"><button class="drag-handle" type="button" data-drag="'+esc(it.id)+'" aria-label="Reorder point '+(i+1)+'" title="Drag to reorder; use arrow keys to move"'+(filter!=="all"||A.length<2||reorderSaving?" disabled":"")+'>⠿</button><span class="n">'+(i+1)+'</span><input type="checkbox" data-c="'+it.id+'" aria-label="Mark point '+(i+1)+' as checked"'+(it.done?" checked":"")+(pendingChecks.has(it.id)?" disabled":"")+'><textarea rows="1" dir="auto"'+(hasFmt(it.text)?' class="has-fmt"':'')+' data-t="'+it.id+'">'+esc(it.text)+'</textarea>'+(hasFmt(it.text)?'<div class="rich" dir="auto" aria-hidden="true">'+fmtLive(esc(it.text))+"\u200b"+'</div>':'')+
   '<button class="ib'+(c?" has":"")+'" data-th="'+it.id+'" data-count="'+c+'" title="Open comments" aria-label="'+commentLabel(i+1,c)+'">'+commentIcon+(c?" "+c:"")+'</button><button class="ib" data-x="'+it.id+'" title="Remove">×</button></div>'+
   '<div class="by">'+esc(checkStatus(it))+'</div></div>'}).join("")||'<div class="empty">Nothing here</div>')+
  '</div><div class="add"><input type="text" id="newIt" dir="auto" placeholder="New point"><button class="btn" id="newBtn">Add</button></div></div>'+(p.image_path?'<div class="annotation-view-tools" role="group" aria-label="Annotation tools">'+zoomTools+'</div>':'')+'<button class="btn image-view-close" id="imageViewClose" type="button" aria-label="Close enlarged image and checklist">✕</button></div></div>');
@@ -2377,7 +2389,6 @@ $("main").onclick=async e=>{
  if(t.id==="bAnnotate"||t.id==="zoomAnnotate"){await openAnnotation(p,t.id==="zoomAnnotate");return}
  if(t.id==="zoomAnnotationEraser"){toggleAnnotationEraser();return}
  if(t.id==="zoomAnnotationUndo"){undoAnnotation();return}
- if(t.id==="zoomAnnotationClear"){clearAnnotationLayer();return}
  if(t.id==="zoomAnnotationCancel"){closeAnnotation();return}
  if(t.id==="zoomAnnotationSave"){await saveAnnotation();return}
  if("annotationVisibility" in d){annotationsVisible=!annotationsVisible;draw(true);return}
@@ -2517,7 +2528,7 @@ function renderCommentHighlight(draft){
  for(const mention of mentions){
   html+=esc(text.slice(pos,mention.start))+'<span>'+esc(text.slice(mention.start,mention.end))+'</span>';pos=mention.end;
  }
- $("commentHighlight").innerHTML=html+esc(text.slice(pos))+"\n";
+ $("commentHighlight").innerHTML=fmtLive(html+esc(text.slice(pos))+"\n");
  syncCommentHighlight();
 }
 function saveCommentText(draft,value,oldCaret,newCaret){
@@ -2973,7 +2984,7 @@ $("mOk").onclick=async()=>{
  finally{pageSaving=false;$("mOk").disabled=false;$("mCancel").disabled=false;$("mBack").disabled=false}};
 
 /* ---------- share / print / backup / import ---------- */
-const asText=p=>(p.label||"Page")+"\n"+its(p.id).map((i,n)=>(i.done?"☑ ":"☐ ")+(n+1)+". "+i.text).join("\n")+"\n\n"+location.href;
+const asText=p=>(p.label||"Page")+"\n"+its(p.id).map((i,n)=>(i.done?"☑ ":"☐ ")+(n+1)+". "+stripFmt(i.text)).join("\n")+"\n\n"+location.href;
 async function share(p){
  const text=asText(p);
  try{if(navigator.share){await navigator.share({title:p.label,text});return}}catch(e){if(e.name==="AbortError")return}
@@ -2981,7 +2992,7 @@ async function share(p){
 }
 async function doPrint(list){
  $("printArea").innerHTML=list.map(p=>'<div class="pp"><h2 dir="auto">'+esc(p.label)+'</h2>'+(p.image_path?'<img data-p="'+esc(p.image_path)+'" alt="">':'')+
-  '<ul dir="auto" style="padding:0">'+its(p.id).map((i,n)=>'<li class="'+(i.done?"d":"")+'">'+(i.done?"☑ ":"☐ ")+(n+1)+". "+esc(i.text)+
+  '<ul dir="auto" style="padding:0">'+its(p.id).map((i,n)=>'<li class="'+(i.done?"d":"")+'">'+(i.done?"☑ ":"☐ ")+(n+1)+". "+fmtHtml(esc(i.text))+
   (p.id===cur?notes.filter(x=>x.item_id===i.id&&x.body).map(x=>'<div class="q">↳ '+esc(nm(x.author))+': '+esc(x.body)+'</div>').join(""):"")+'</li>').join("")+'</ul></div>').join("");
  await hydrate();setTimeout(()=>window.print(),500);
 }
@@ -3203,12 +3214,6 @@ const pinned=new Set();
   if(!annotationEdit||e.ctrlKey||e.metaKey||e.altKey||e.target?.matches?.("input[type=text],textarea"))return;
   if(e.key==="[")setRadius(eraserRadius-4);else if(e.key==="]")setRadius(eraserRadius+4);
  });
- window.clearAnnotationLayer=function(){
-  const edit=annotationEdit;
-  if(!edit||edit.saving||edit.pointer!==null||!edit.strokes.length)return;
-  edit.history.push(cloneAnnotationStrokes(edit.strokes));edit.redo=[];edit.strokes=[];renderAnnotationEditor();
- };
- $("annotationClear").onclick=()=>clearAnnotationLayer();
 })();
 /* ---------- workspace: collapsible rail, resizable sidebar, sections, presence, dock, switcher ---------- */
 const secCollapsed=new Set(["done"]);let presenceMap=new Map();
@@ -3433,6 +3438,97 @@ async function loadProjects(){
  pm.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="pjNewName"){e.preventDefault();$("pjCreate").click()}});
  window.openManage=openManage;
 })();
+/* ---------- live formatting: invisible zero-width markers ---------- */
+const FMT_B="\u2063",FMT_H="\u2064";
+const PAIR_B=/\u2063([\s\S]*?)\u2063/g,PAIR_H=/\u2064([\s\S]*?)\u2064/g;
+// Display: real <strong>/<mark>. Leftover unpaired markers are dropped.
+function fmtHtml(html){return String(html).replace(PAIR_B,"<strong>$1</strong>").replace(PAIR_H,'<mark class="hl">$1</mark>').replace(/[\u2063\u2064]/g,"")}
+// Editing: markers stay in the text (zero width) so the view lines up with the textarea.
+function fmtLive(html){return String(html).replace(PAIR_B,'\u2063<b class="lv-b">$1</b>\u2063').replace(PAIR_H,'\u2064<mark class="lv-h">$1</mark>\u2064')}
+const hasFmt=t=>/\u2063[\s\S]*?\u2063|\u2064[\s\S]*?\u2064/.test(t||"");
+const stripFmt=t=>String(t||"").replace(/[\u2063\u2064]/g,"");
+function renderRich(t){const r=t.nextElementSibling;if(r&&r.classList.contains("rich"))r.innerHTML=fmtLive(esc(t.value))+"\u200b"}
+function ensureRich(t){
+ if(!(t.nextElementSibling&&t.nextElementSibling.classList.contains("rich")))t.insertAdjacentHTML("afterend",'<div class="rich" dir="auto" aria-hidden="true"></div>');
+ t.classList.add("has-fmt");renderRich(t);syncRich();
+}
+function toggleFormatRaw(ta,mark){
+ const a=ta.selectionStart,b=ta.selectionEnd,v=ta.value;if(a===b)return;
+ // One single-character edit per input event, so mention positions in comments stay correct.
+ const ins=(pos,ch)=>{ta.setRangeText(ch,pos,pos,"end");ta._mentionCaret=pos;ta.dispatchEvent(new Event("input",{bubbles:true}))};
+ const del=pos=>{ta.setRangeText("",pos,pos+1,"end");ta._mentionCaret=pos+1;ta.dispatchEvent(new Event("input",{bubbles:true}))};
+ if(b-a>=2&&v[a]===mark&&v[b-1]===mark){del(b-1);del(a);ta.setSelectionRange(a,b-2)}
+ else if(v[a-1]===mark&&v[b]===mark){del(b);del(a-1);ta.setSelectionRange(a-1,b-1)}
+ else{ins(b,mark);ins(a,mark);ta.setSelectionRange(a+1,b+1)}
+ if(ta.matches("textarea[data-t]"))ensureRich(ta);
+}
+// Bold: Ctrl/Cmd+B.  Highlight: Ctrl/Cmd+Shift+H (or Alt+Shift+H).  Ctrl+H alone is the browser's History.
+document.addEventListener("keydown",e=>{
+ const ta=e.target;if(!ta?.matches?.("#commentText,textarea[data-t]"))return;
+ const mod=e.ctrlKey||e.metaKey;let mark=null;
+ if(mod&&!e.altKey&&!e.shiftKey&&e.code==="KeyB")mark=FMT_B;
+ else if((mod&&e.shiftKey&&!e.altKey&&e.code==="KeyH")||(e.altKey&&e.shiftKey&&!mod&&e.code==="KeyH"))mark=FMT_H;
+ if(!mark)return;
+ e.preventDefault();e.stopPropagation();toggleFormat(ta,mark);
+},true);
+document.addEventListener("input",e=>{if(e.target?.matches?.("textarea[data-t].has-fmt"))renderRich(e.target)},true);
+// Keep the live view of each point aligned with its text box.
+function syncRich(){
+ document.querySelectorAll(".ir textarea.has-fmt + .rich").forEach(r=>{
+  const t=r.previousElementSibling,cs=getComputedStyle(t);
+  Object.assign(r.style,{left:t.offsetLeft+"px",top:t.offsetTop+"px",width:t.offsetWidth+"px",height:t.offsetHeight+"px",font:cs.font,lineHeight:cs.lineHeight,padding:cs.padding,border:"1px solid transparent",boxSizing:"border-box"});
+ });
+}
+(function(){
+ const later=()=>requestAnimationFrame(syncRich);
+ const bd=draw,br=refreshChecks,bg=grow;
+ draw=function(){const r=bd.apply(this,arguments);later();return r};
+ refreshChecks=function(){const r=br.apply(this,arguments);later();return r};
+ grow=function(){const r=bg.apply(this,arguments);later();return r};
+ addEventListener("resize",later);
+})();
+/* ---------- undo / redo (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y) for comments and points ---------- */
+// Formatting and other scripted edits clear the browser's own undo stack, so these fields keep their own.
+const EDIT_FIELDS="#commentText,textarea[data-t],#mTxt",textHistory=new WeakMap();
+const histSnap=t=>({v:t.value,s:t.selectionStart,e:t.selectionEnd});
+function textHist(t){let h=textHistory.get(t);if(!h){h={s:[histSnap(t)],i:0,t:0,kind:null};textHistory.set(t,h)}return h}
+// If the value changed without us seeing it (message sent, mention picked, re-render), start a fresh baseline.
+function histSync(t){const h=textHist(t);if(h.s[h.i].v!==t.value){h.s=[histSnap(t)];h.i=0;h.t=0;h.kind=null}}
+function histRecord(t,kind){
+ const h=textHist(t),top=h.s[h.i];
+ if(top.v===t.value){top.s=t.selectionStart;top.e=t.selectionEnd;return}
+ const now=Date.now();
+ if(kind==="type"&&h.kind==="type"&&h.i>0&&now-h.t<800)h.s[h.i]=histSnap(t);
+ else{h.s.length=h.i+1;h.s.push(histSnap(t));h.i++;if(h.s.length>200){h.s.shift();h.i--}}
+ h.kind=kind;h.t=now;
+}
+function toggleFormat(ta,mark){
+ histSync(ta);ta._fmtBusy=true;
+ try{toggleFormatRaw(ta,mark)}finally{ta._fmtBusy=false}
+ histRecord(ta,"fmt");
+}
+function undoRedoText(t,redo){
+ histSync(t);
+ const h=textHist(t),ni=h.i+(redo?1:-1);if(ni<0||ni>=h.s.length)return;
+ h.i=ni;h.kind=null;
+ const snap=h.s[ni],before=t.selectionStart;
+ t._histBusy=true;
+ try{
+  t.value=snap.v;t.setSelectionRange(snap.s,snap.e);t._mentionCaret=before;
+  t.dispatchEvent(new Event("input",{bubbles:true}));
+  if(t.matches("textarea[data-t]")&&hasFmt(snap.v))ensureRich(t);
+ }finally{t._histBusy=false}
+}
+document.addEventListener("focusin",e=>{if(e.target?.matches?.(EDIT_FIELDS)){textHist(e.target);histSync(e.target)}});
+document.addEventListener("beforeinput",e=>{if(e.target?.matches?.(EDIT_FIELDS))histSync(e.target)},true);
+document.addEventListener("input",e=>{const t=e.target;if(t?.matches?.(EDIT_FIELDS)&&!t._fmtBusy&&!t._histBusy)histRecord(t,"type")},true);
+document.addEventListener("keydown",e=>{
+ const t=e.target;if(!t?.matches?.(EDIT_FIELDS))return;
+ if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
+ const undo=e.code==="KeyZ"&&!e.shiftKey,redo=(e.code==="KeyZ"&&e.shiftKey)||(e.code==="KeyY"&&!e.shiftKey);
+ if(!undo&&!redo)return;
+ e.preventDefault();e.stopPropagation();undoRedoText(t,redo);
+},true);
 </script>
 </body>
 </html>
