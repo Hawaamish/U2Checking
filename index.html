@@ -319,6 +319,133 @@ kbd{font:600 11px/1 sans-serif;border:1px solid var(--line);border-bottom-width:
 button.dash-row:hover{background:var(--acc2)}
 .dash-bar{height:8px;border-radius:99px;background:var(--acc2);overflow:hidden}.dash-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--sun));border-radius:inherit;transition:width .6s cubic-bezier(.2,.8,.2,1)}
 #dashM h4{margin:14px 0 4px;font:700 13px/1 sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+/* ---- workspace layout: rail, resize, sections, docked comments, switcher ---- */
+aside{position:relative}
+.pdots{color:#2e9e5b;font-size:10px;margin-inline-start:4px;letter-spacing:-1px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.sec+.sec{margin-top:6px}
+.sec-h{display:flex;align-items:center;gap:6px;border:0;background:transparent;padding:4px 2px;font:700 12px/1 sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;text-align:start}
+.sec-h .cnt{margin-inline-start:auto;background:var(--acc2);border-radius:99px;padding:2px 7px}
+.sec-h .car{display:inline-block;transition:transform .22s ease}
+.sec[data-collapsed="1"] .car{transform:rotate(-90deg)}
+.sec[data-collapsed="1"] .pi:not(.on){display:none}
+#sideResize{position:absolute;top:0;bottom:0;right:-13px;width:10px;cursor:col-resize;border-radius:6px;transition:background-color .2s}
+#sideResize:hover,#sideResize.drag,#sideResize:focus-visible{background:var(--acc2);outline:0}
+.qs-row{grid-template-columns:1fr auto}
+.dash-row.on{background:var(--acc2)}
+#qsInput{width:100%;margin:10px 0 6px;font:16px sans-serif}
+@keyframes slideIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+@media (min-width:801px){
+ .app{max-width:none;grid-template-columns:var(--side,290px) 1fr;transition:grid-template-columns .28s cubic-bezier(.2,.8,.2,1),padding .25s ease}
+ .app.dragging{transition:none}
+ body.rail .app{grid-template-columns:72px 1fr}
+ body.rail aside .overall,body.rail aside .page-nav-head,body.rail #q,body.rail #pageFilters,body.rail .sec-h,body.rail .pi small,body.rail .pi .bar,body.rail .pi br,body.rail .pin-btn,body.rail .page-comment-btn,body.rail #sideResize{display:none}
+ body.rail .plist{align-items:center;overflow-y:auto;padding:4px 0}
+ body.rail .sec{align-items:center}
+ body.rail .sec[data-collapsed="1"] .pi:not(.on){display:flex}
+ body.rail .pi{width:50px;height:50px;padding:3px;border:0;border-radius:50%;flex:none;position:relative;background:conic-gradient(var(--acc) calc(var(--pc,0)*1%),var(--line) 0)}
+ body.rail .pi.on{box-shadow:0 0 0 3px var(--acc2)}
+ body.rail .pi-select{width:100%;height:100%;background:var(--card);border-radius:50%;justify-content:center;gap:0}
+ body.rail .pi-select>span{flex:none;display:block;max-width:40px;text-align:center}
+ body.rail .pi .nm{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ body.rail .pdots{position:absolute;top:-3px;right:-3px;margin:0}
+}
+@media (max-width:1099px){#dockBtn{display:none}}
+@media (max-width:800px){#sideResize,#railBtn{display:none}}
+@media (min-width:1100px){
+ body.dock #commentM.show{position:fixed;inset:0 0 0 auto;width:min(400px,32vw);padding:0;background:transparent;pointer-events:none;align-items:stretch;animation:slideIn .25s ease}
+ body.dock #commentM.show .box{pointer-events:auto;width:100%;height:100%;max-height:none;border-radius:0;border-inline-start:1px solid var(--line);box-shadow:-8px 0 24px #0001;animation:none}
+ body.dock:has(#commentM.show) .app{padding-right:calc(min(400px,32vw) + 18px)}
+}
+/* ---- notifications redesign + dock highlight ---- */
+#dockBtn{position:relative}
+#dockBtn[aria-pressed=true]{background:var(--acc2);border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 2px var(--acc2)}
+#dockBtn[aria-pressed=true]::after{content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+body:has(#commentM.show) #dockBtn[aria-pressed=true]{background:var(--acc);color:#fff}
+body:has(#commentM.show) #dockBtn[aria-pressed=true]::after{background:var(--sun)}
+.notif-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0}
+.notif-tools .chip{font:600 13px/1 sans-serif;padding:7px 12px}
+.notif-main{flex:1;min-width:0;display:block}
+.notif-go{align-self:center;color:var(--acc);font:18px/1 sans-serif;opacity:0;transform:translateX(-6px);transition:opacity .2s ease,transform .2s ease}
+.notification-item:hover .notif-go,.notification-item:focus-visible .notif-go{opacity:1;transform:none}
+.notification-item:active{transform:scale(.985)}
+.notification-new{position:relative;padding-inline-start:14px}
+.notification-new::before{content:"";position:absolute;left:5px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#e5771e;animation:notifPulse 1.6s ease-out infinite}
+.notif-group{font:700 11px/1 sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;margin:10px 2px 0}
+.notif-empty{text-align:center;padding:30px 10px;color:var(--mute);font:15px sans-serif}
+.notif-emoji{font-size:40px;animation:notifBob 2.4s ease-in-out infinite}
+#notificationsM.opening .notification-item,#notificationsM.opening .notif-group{animation:notifIn .38s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*40ms)}
+.notification-badge.pop{animation:badgePop .5s cubic-bezier(.2,1.6,.4,1)}
+#notificationsBtn.ring{animation:bellRing .7s ease}
+@keyframes notifIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes notifPulse{0%{box-shadow:0 0 0 0 #e5771e99}100%{box-shadow:0 0 0 8px #e5771e00}}
+@keyframes notifBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes badgePop{0%{transform:scale(.4)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes bellRing{0%,100%{transform:rotate(0)}20%{transform:rotate(-8deg)}40%{transform:rotate(7deg)}60%{transform:rotate(-4deg)}80%{transform:rotate(2deg)}}
+.rail-tab{position:absolute;top:50%;right:-18px;width:18px;height:56px;margin-top:-28px;z-index:3;padding:0;border:1px solid var(--line);border-inline-start:0;border-radius:0 10px 10px 0;background:var(--card);color:var(--mute);font:700 14px/1 sans-serif;display:grid;place-items:center;opacity:.7;transition:opacity .2s ease,background-color .2s ease,color .2s ease,width .2s ease}
+.rail-tab:hover,.rail-tab:focus-visible{opacity:1;background:var(--acc);border-color:var(--acc);color:#fff;width:22px;outline:0}
+/* ---- notifications v3: typography, message focus, colored names/mentions, page tag ---- */
+:root{--ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.notification-item,.notif-tools,.notif-group,#notificationsTitle,#notificationStatus{font-family:var(--ui)}
+#notificationsTitle{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.notif-top{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font:14px/1.3 var(--ui)}
+.notif-act{color:var(--mute)}
+.notif-top .notification-time{margin:0 0 0 auto;font:12px/1 var(--ui)}
+.notif-tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 9px}
+@keyframes notifSweep{from{background-position:130% 0}to{background-position:-60% 0}}
+.page-tag[hidden]{display:none}
+@keyframes tagPop{from{opacity:0;transform:translateY(-6px) scale(.8)}to{opacity:1;transform:none}}
+/* ---- softer, more elegant palette ---- */
+:root[data-theme=dark]{--bg:#1c2b2f;--card:#26373b;--ink:#ecf5f3;--mute:#adc3bf;--line:#3b5256;--acc:#63cdbd;--acc2:#2f4a4d;--soft:#4f7d77;--note:#3f3d31;--comment:#86dccf;--sun:#f3c25a}
+:root[data-theme=dark] .btn.pri{background:#119084;border-color:#119084;color:#fff}
+:root[data-theme=dark] .nt{background:#2d4448;border-color:#4f7d77}
+:root[data-theme=dark] .btn:hover{box-shadow:0 4px 14px #0004}
+/* ---- Slack-style notifications: neutral text, soft chips, calm colours ---- */
+.mention{color:color-mix(in srgb,var(--c,#1264a3) 78%,#444);background:color-mix(in srgb,var(--c,#1264a3) 13%,transparent);border-radius:5px;padding:1px 5px;font-weight:600;font-style:normal}
+:root[data-theme=dark] .mention{color:color-mix(in srgb,var(--c,#63cdbd) 55%,#fff);background:color-mix(in srgb,var(--c,#63cdbd) 24%,transparent)}
+.notification-item{padding:12px 14px;gap:12px;border-radius:12px;border:1px solid transparent;background:transparent;box-shadow:none}
+.notification-item:hover{background:color-mix(in srgb,var(--ink) 4%,var(--card));border-color:var(--line);transform:none;box-shadow:none}
+.notification-item.unread{background:color-mix(in srgb,var(--acc) 7%,var(--card));border-color:color-mix(in srgb,var(--acc) 22%,var(--line));box-shadow:none}
+.notification-item.page-discussion{border-inline-start:3px solid var(--amber)}
+.notif-av{width:40px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--c,#017374) 86%,#fff);font:600 17px/1 var(--ui);box-shadow:none}
+.notif-name{color:var(--ink);font-weight:700;font-size:15px}
+.notif-act{color:var(--mute);font-size:13px}
+.notif-msg{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;padding:0;margin-top:2px;border:0;border-radius:0;background:none;color:var(--ink);font-size:17px;line-height:1.6;font-weight:400;overflow-wrap:anywhere}
+.notification-new{background:none;color:var(--acc);padding-inline-start:14px;font-weight:700}
+.notification-new::before{background:var(--acc)}
+.notif-pg,.page-tag{background:#fdf0c8;color:#6b4e00;border-radius:6px;font:600 12px/1.4 var(--ui);box-shadow:none}
+.page-tag{border:1px solid #f1d98a;border-radius:99px;padding:4px 10px}
+.notif-scope{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--mute);border-radius:6px;font-weight:500}
+:root[data-theme=dark] .notif-pg,:root[data-theme=dark] .page-tag{background:#4a4126;color:#f3d98a;border-color:#6b5c2e}
+/* layout fix: restore row layout for notification cards */
+.notification-item{display:flex;align-items:flex-start;position:relative;overflow:hidden;width:100%;text-align:start}
+.notif-av{display:grid;place-items:center;flex:none;color:#fff}
+.notif-main{flex:1;min-width:0;display:block}
+.notif-top,.notif-tags{display:flex}
+.notif-pg,.notif-scope{display:inline-flex;align-items:center;padding:3px 9px;font:600 12px/1.4 var(--ui)}
+.notif-scope{font-weight:500}
+.notif-go{align-self:center;flex:none}
+/* separation between notifications */
+.notification-list{gap:12px;padding:4px 4px 10px}
+.notification-item{background:var(--card);border:1px solid var(--line);box-shadow:0 1px 2px #1b3a3612,0 6px 16px -4px #1b3a3622;transition:transform .18s ease,box-shadow .2s ease,border-color .2s ease,background-color .2s ease}
+.notification-item.unread{background:color-mix(in srgb,var(--acc) 6%,var(--card));border-color:color-mix(in srgb,var(--acc) 30%,var(--line));box-shadow:0 1px 2px #01737418,0 8px 20px -4px #01737426}
+.notification-item:hover{transform:translateY(-2px);box-shadow:0 2px 4px #1b3a3614,0 12px 26px -6px #1b3a3633}
+:root[data-theme=dark] .notification-item{box-shadow:0 1px 2px #0005,0 8px 18px -4px #0006}
+:root[data-theme=dark] .notification-item:hover{box-shadow:0 2px 4px #0006,0 12px 26px -6px #0008}
+/* ---- projects ---- */
+.proj-btn{font:600 14px/1 var(--ui);gap:8px;max-width:220px}.proj-btn #projName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj-dot{width:10px;height:10px;border-radius:50%;background:var(--pc,#017374);flex:none;display:inline-block;box-shadow:0 0 0 3px color-mix(in srgb,var(--pc,#017374) 22%,transparent)}
+.proj-btn .proj-dot{background:var(--pc,#017374)}
+.proj-menu{position:fixed;z-index:60;min-width:250px;max-width:min(340px,92vw);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 14px 40px -8px #0003,0 2px 6px #0001;animation:pop .16s cubic-bezier(.2,.9,.3,1.2)}
+.proj-menu[hidden]{display:none}
+.pm-h{font:700 11px/1 var(--ui);color:var(--mute);text-transform:uppercase;letter-spacing:.08em;padding:8px 10px 6px}
+.pm-row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;border-radius:10px;padding:9px 10px;font:600 14px/1.2 var(--ui);text-align:start;transition:background-color .16s ease}
+.pm-row:hover{background:var(--acc2)}.pm-row.on{background:color-mix(in srgb,var(--acc) 14%,var(--card))}
+.pm-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pm-pc{color:var(--mute);font-weight:500}
+.pm-manage{margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;color:var(--acc)}
+.pj-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pj-row input,.pj-row select{font:15px var(--ui)}.pj-name{flex:1;min-width:120px}
+.notif-proj{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:6px;font:600 12px/1.4 var(--ui);background:color-mix(in srgb,var(--pc) 14%,transparent);color:color-mix(in srgb,var(--pc) 75%,#333)}
+:root[data-theme=dark] .notif-proj{color:color-mix(in srgb,var(--pc) 55%,#fff)}
 </style>
 </head>
 <body>
@@ -336,12 +463,15 @@ button.dash-row:hover{background:var(--acc2)}
 <div id="app" style="display:none">
 <header>
  <h1>📖 Page Review Tracker</h1>
+ <button class="btn proj-btn" id="projBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="Switch project" hidden><span class="proj-dot" id="projDot"></span><span id="projName" dir="auto">Project</span> <span aria-hidden="true">▾</span></button>
  <div class="hdr-progress" id="overall" title="Points checked across all pages"><span id="overallText">0%</span><i><b id="overallBar"></b></i></div>
  <div class="tools">
   <span id="live">Connecting…</span>
   <span id="refreshStatus" role="status" hidden></span>
   <button class="btn presence-btn" id="presenceBtn" aria-haspopup="dialog">Online members: connecting…</button>
   <button class="btn" id="notificationsBtn" aria-haspopup="dialog" aria-label="Notifications">🔔 Notifications <span class="notification-badge" id="notificationBadge" hidden>0</span></button>
+  <button class="btn theme-btn" id="dockBtn" type="button" aria-pressed="false" aria-label="Dock comments beside the page" title="Dock comments beside the page">🗨</button>
+  <button class="btn theme-btn" id="qsBtn" type="button" aria-label="Quick switcher" title="Quick switcher (Ctrl+K)">🔍</button>
   <button class="btn theme-btn" id="dashBtn" type="button" aria-label="Progress dashboard" title="Progress dashboard">📊</button>
   <button class="btn theme-btn" id="sizeBtn" type="button" aria-label="Change text size" title="Text size">Aa</button>
   <button class="btn theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button>
@@ -367,10 +497,11 @@ button.dash-row:hover{background:var(--acc2)}
 </nav>
 <div class="app">
  <aside>
+  <button class="rail-tab" id="railBtn" type="button" aria-label="Collapse page list" title="Collapse page list (Ctrl+\)">«</button>
   <div class="overall"><b id="ovT">0 of 0 points done</b><div class="bar"><i id="ovB" style="width:0"></i></div></div>
   <div class="page-nav-head"><strong>Pages</strong><button class="btn" id="galleryBtn" aria-haspopup="dialog">▦ Gallery</button></div>
   <input type="search" id="q" placeholder="Search pages or points…">
-  <div id="pageFilters" role="group" aria-label="Filter pages"><button class="chip on" data-pf="all">All</button><button class="chip" data-pf="open">Open</button><button class="chip" data-pf="pinned">★ Pinned</button><button class="chip" data-pf="comments">Comments</button></div>
+  <div id="pageFilters" role="group" aria-label="Filter pages"><button class="chip" type="button" data-pf="pending" aria-pressed="false">Pending</button><button class="chip" type="button" data-pf="completed" aria-pressed="false">Completed</button></div>
   <div class="plist" id="plist"></div>
  </aside>
  <div class="main" id="main"></div>
@@ -441,6 +572,7 @@ button.dash-row:hover{background:var(--acc2)}
 <div class="modal" id="notificationsM" role="dialog" aria-modal="true" aria-labelledby="notificationsTitle"><div class="box">
  <button class="btn mobile-back" id="notificationsBack">← Back</button>
  <h3 id="notificationsTitle">Notifications</h3>
+ <div class="notif-tools"><div role="group" aria-label="Filter notifications"><button class="chip on" type="button" data-nt="all">All</button> <button class="chip" type="button" data-nt="unread">Unread <span id="ntCount"></span></button></div><button class="btn" id="notifMarkAll" type="button">✓ Mark all read</button></div>
  <p class="notification-hint" id="notificationStatus" role="status">Loading notifications…</p>
  <button class="btn" id="notificationPermission">Enable browser alerts</button>
  <button class="btn" id="notificationSoundTest" type="button">Test sound</button>
@@ -452,7 +584,7 @@ button.dash-row:hover{background:var(--acc2)}
 <div class="modal" id="commentM" role="dialog" aria-modal="true" aria-labelledby="commentTitle"><div class="box comment-box">
  <div class="chat-head">
   <button class="btn mobile-back" id="commentBack" aria-label="Back to page">←</button>
-  <div class="chat-heading"><h3 id="commentTitle">Comments</h3><p id="commentPoint" dir="auto"></p></div>
+  <div class="chat-heading"><h3 id="commentTitle">Comments</h3><span class="page-tag" id="commentPageTag" hidden></span><p id="commentPoint" dir="auto"></p></div>
   <button class="btn chat-close" id="commentClose" aria-label="Close comments">✕</button>
  </div>
  <div class="thread chat-thread" id="commentThread" aria-live="polite" aria-label="Comment conversation"></div>
@@ -508,7 +640,7 @@ const notificationRecoveries=new Map();
 const pendingChecks=new Map();
 const itemsByPage=new Map(),itemsById=new Map(),pageStats=new Map();
 const urlC={},urlPending=new Map();
-const pageColumns="id,label,image_path,sort_order";
+const pageColumns="id,label,image_path,sort_order,project_id";
 const itemColumns="id,page_id,text,sort_order,done,done_by,done_at";
 const noteColumns="id,page_id,item_id,body,author,created_at,reply_to,voice_path,attachments";
 const memberColumns="email,name,role,color";
@@ -931,7 +1063,7 @@ async function loadAllData(){
  if(pageVersion===pagesVersion)pages=a.data.sort(comparePages);if(itemVersion===itemsVersion)replaceItems(b.data);
  if(memberVersion===membersVersion&&m.error)toast("Couldn’t load members: "+m.error.message);
  if(memberVersion===membersVersion&&!m.error&&m.data){members=m.data;isAdmin=members.some(member=>member.email.toLowerCase()===me&&member.role==="admin");$("adminActions").hidden=!isAdmin}
- if(!cur||!P()){let saved=null;try{saved=localStorage.getItem("tracker-last-page")}catch{}cur=pages.find(p=>String(p.id)===saved)?.id||pages[0]?.id||null}
+ if(!cur||!P()||!inProject(P())){let saved=null;try{saved=localStorage.getItem("tracker-last-page:"+currentProject)}catch{}const L=projectPages();cur=L.find(p=>String(p.id)===saved)?.id||L[0]?.id||null}
  await Promise.all([loadNotes(),loadPageCommentCounts()]);
 }
 async function loadPages(){
@@ -1039,6 +1171,27 @@ function announceNotification(row){
   }catch(er){console.error("Couldn’t show browser notification:",er);toast("Couldn’t show browser alert: "+er.message)}
  }
 }
+let notifTab="all";
+const notifAgo=t=>{const d=(Date.now()-new Date(t))/1000;return d<60?"just now":d<3600?Math.floor(d/60)+"m ago":d<86400?Math.floor(d/3600)+"h ago":d<604800?Math.floor(d/86400)+"d ago":new Date(t).toLocaleDateString()};
+function notifCard(n,i){
+ const page=pages.find(p=>String(p.id)===n.page_id),name=nm(n.sender);let color="";try{color=memberColor(n.sender)}catch{}
+ return '<button class="notification-item'+(n.read_at?"":" unread")+(n.item_id===null?" page-discussion":"")+'" style="--i:'+Math.min(i,12)+';--c:'+esc(color||"#017374")+'" data-notification="'+esc(n.id)+'">'+
+  '<span class="notif-av" aria-hidden="true">'+esc((name||"?").trim().charAt(0).toUpperCase())+'</span><span class="notif-main">'+
+  '<span class="notif-top"><b class="notif-name">'+esc(name)+'</b><span class="notif-act">'+(n.kind==="reply"?"replied to your comment":"mentioned you")+'</span>'+(n.read_at?"":'<span class="notification-new">New</span>')+
+  '<span class="notification-time" title="'+esc(new Date(n.created_at).toLocaleString())+'">'+esc(notifAgo(n.created_at))+'</span></span>'+
+  '<span class="notif-tags">'+projTag(page)+'<span class="notif-pg">📄 Page '+esc(page?.label||"Page")+'</span><span class="notif-scope">'+(n.item_id===null?"Page comment":"Point comment")+'</span></span>'+
+  '<span class="notif-msg" dir="auto">'+renderMentionText(String(n.comment_preview||"Loading comment…"))+'</span></span><span class="notif-go" aria-hidden="true">→</span></button>';
+}
+// Unread first, then newest first.
+function notifMarkup(){
+ const sorted=[...notifications].sort((a,b)=>(!a.read_at===!b.read_at?0:a.read_at?1:-1)||new Date(b.created_at)-new Date(a.created_at)||String(b.id).localeCompare(String(a.id)));
+ const list=notifTab==="unread"?sorted.filter(n=>!n.read_at):sorted;
+ if(!list.length)return notificationsError||!notificationsReady?"":'<div class="notif-empty"><div class="notif-emoji">🎉</div><b>'+(notifTab==="unread"?"No unread notifications":"No notifications yet")+'</b></div>';
+ let out="",section="",i=0;
+ for(const n of list){const sec=n.read_at?"Earlier":"New";if(sec!==section){section=sec;out+='<div class="notif-group" style="--i:'+Math.min(i,12)+'">'+sec+'</div>'}out+=notifCard(n,i++)}
+ return out;
+}
+function syncNotifTabs(){document.querySelectorAll("[data-nt]").forEach(c=>c.classList.toggle("on",c.dataset.nt===notifTab))}
 function renderNotifications(){
  const unread=notifications.filter(n=>!n.read_at).length,badge=$("notificationBadge");
  badge.hidden=!unread;badge.textContent=unread>99?"99+":String(unread);
@@ -1051,18 +1204,17 @@ function renderNotifications(){
  else if(Notification.permission==="granted"){permission.disabled=true;permission.textContent="Browser alerts enabled"}
  else if(Notification.permission==="denied"){permission.disabled=true;permission.textContent="Browser alerts blocked in browser settings"}
  else{permission.disabled=false;permission.textContent="Enable browser alerts"}
- patchMarkup($("notificationList"),notifications.map(n=>{
-  const page=pages.find(p=>String(p.id)===n.page_id);
-  return '<button class="notification-item'+(n.read_at?"":" unread")+(n.item_id===null?" page-discussion":"")+'" data-notification="'+esc(n.id)+'">'+
-   '<span class="notification-heading"><span><b>'+esc(nm(n.sender))+'</b> '+(n.kind==="reply"?"replied to your tagged comment":"mentioned you")+'</span>'+
-   (n.read_at?"":'<span class="notification-new">New</span>')+'</span>'+
-   '<span class="notification-time">'+esc(new Date(n.created_at).toLocaleString())+'</span>'+
-   '<span class="notification-context"><span class="notification-page">Page '+esc(page?.label||"Page")+'</span><span class="notification-scope">'+(n.item_id===null?"Page comment":"Point comment")+'</span>'+
-   '<span class="notification-comment">'+esc(n.comment_preview||"Loading comment…")+'</span></span></button>';
- }).join("")||(!notificationsError&&notificationsReady?'<div class="notification-hint">No notifications yet.</div>':""));
+ patchMarkup($("notificationList"),notifMarkup());
 }
 function hideNotifications(){$("notificationsM").classList.remove("show");$("notificationsBtn").focus()}
-function showNotifications(){renderNotifications();$("notificationsM").classList.add("show");$("notificationsClose").focus()}
+function showNotifications(){
+ notifTab="all";syncNotifTabs();renderNotifications();
+ const m=$("notificationsM");m.classList.add("show","opening");
+ m.querySelector(".box").scrollTop=0;$("notificationList").scrollTop=0;
+ setTimeout(()=>m.classList.remove("opening"),900);
+ // Focus the first control without scrolling; focusing the bottom Close button scrolled the list to its end.
+ document.querySelector("[data-nt]").focus({preventScroll:true});
+}
 $("notificationsBtn").onclick=()=>{showNotifications();pushMobileLayer("notifications",hideNotifications,showNotifications)};
 $("notificationsClose").onclick=$("notificationsBack").onclick=()=>closeMobileLayer("notifications",hideNotifications);
 $("notificationsM").onkeydown=e=>{if(e.key==="Escape")closeMobileLayer("notifications",hideNotifications)};
@@ -1981,22 +2133,22 @@ document.addEventListener("focusout",()=>setTimeout(()=>{if(dirty&&!busy())draw(
 document.addEventListener("pause",()=>setTimeout(()=>{if(dirty&&!busy())draw()},250),true);
 function matchingPages(query){
  const q=query.toLowerCase();
- return pages.filter(p=>!q||(p.label||"").toLowerCase().includes(q)||its(p.id).some(i=>i.text.toLowerCase().includes(q)));
+ return projectPages().filter(p=>!q||(p.label||"").toLowerCase().includes(q)||its(p.id).some(i=>i.text.toLowerCase().includes(q)));
 }
 function renderList(){
- let D=0,N=0;pages.forEach(p=>{const s=stat(p);D+=s.d;N+=s.n});
+ let D=0,N=0;projectPages().forEach(p=>{const s=stat(p);D+=s.d;N+=s.n});
  $("ovT").textContent=D+" of "+N+" points done";$("ovB").style.width=(N?D/N*100:0)+"%";
  const L=matchingPages($("q").value);
- patchMarkup($("plist"),L.map(p=>{const s=stat(p),count=pageCommentCounts?.get(p.id)||0;
+ patchMarkup($("plist"),groupPages(L,p=>{const s=stat(p),count=pageCommentCounts?.get(p.id)||0;
   const label="Page comments for "+(p.label||"Untitled")+(pageCommentCounts?(count?" ("+count+" comment"+(count===1?"":"s")+")":" (no comments)"):(pageCommentCountsError?" (status unavailable)":" (loading)"));
-  return '<div class="pi'+(p.id===cur?" on":"")+'" data-page-row="'+esc(p.id)+'"><button class="pi-select" data-id="'+esc(p.id)+'"'+(p.id===cur?' aria-current="page"':'')+'>'+
-  '<span><span class="nm" dir="auto">'+esc(p.label||"Untitled")+'</span><br><small>'+s.d+'/'+s.n+' done'+(s.n&&s.d===s.n?" ✓":"")+'</small><span class="bar"><i style="width:'+s.pc+'%"></i></span></span></button>'+
+  return '<div class="pi'+(p.id===cur?" on":"")+'" style="--pc:'+s.pc+'" title="'+esc((p.label||"Untitled")+" — "+s.d+"/"+s.n+" done")+'" data-page-row="'+esc(p.id)+'"><button class="pi-select" data-id="'+esc(p.id)+'"'+(p.id===cur?' aria-current="page"':'')+'>'+
+  '<span><span class="nm" dir="auto">'+esc(p.label||"Untitled")+'</span>'+pdots(p.id)+'<br><small>'+s.d+'/'+s.n+' done'+(s.n&&s.d===s.n?" ✓":"")+'</small><span class="bar"><i style="width:'+s.pc+'%"></i></span></span></button>'+
   '<button class="pin-btn'+(pinned.has(String(p.id))?" on":"")+'" data-pin="'+esc(p.id)+'" aria-pressed="'+pinned.has(String(p.id))+'" aria-label="Pin page" title="Pin page">'+(pinned.has(String(p.id))?"★":"☆")+'</button><button class="page-comment-btn'+(count?" has":"")+'" data-page-comments="'+esc(p.id)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+commentIcon+(count?' <span>'+count+'</span>':"")+'</button></div>'}).join("")||'<div class="empty">No pages yet</div>');
  if($("galleryM").classList.contains("show"))renderGallery();
 }
 function renderGallery(){
  const list=matchingPages($("gallerySearch").value);
- $("galleryCount").textContent=list.length+" of "+pages.length+" pages";
+ $("galleryCount").textContent=list.length+" of "+projectPages().length+" pages";
  patchMarkup($("galleryGrid"),list.map(p=>{const s=stat(p),selected=p.id===cur;
   const thumb=p.image_path?pageThumbnailPath(p.image_path):"";
   return '<button class="gallery-card'+(selected?" on":"")+'" data-gallery-page="'+esc(p.id)+'"'+(selected?' aria-current="page"':'')+'>'+
@@ -2044,7 +2196,7 @@ function renderMentionText(text){
  for(const match of text.matchAll(/@\[(\S+?)\]/g)){
   html+=esc(text.slice(offset,match.index));
   const member=members.find(m=>m.email.toLowerCase()===match[1].toLowerCase());
-  html+=member?'<span class="mention">@'+esc(nm(member.email))+'</span>':esc(match[0]);
+  html+=member?'<span class="mention" style="--c:'+esc(memberColor(member.email))+'">@'+esc(nm(member.email))+'</span>':esc(match[0]);
   offset=match.index+match[0].length;
  }
  return html+esc(text.slice(offset));
@@ -2812,7 +2964,7 @@ $("mOk").onclick=async()=>{
    await addItems(editId,r.items);if(old)await rmFiles([old,pageThumbnailStoragePath(old)])}
   else{if(!tmpBlob&&!r.items.length){toast("Add an image or some points first");return}
    const id=uuid();let ip=null;if(image)ip=await uploadPageImage(id,image);
-   const{result:{data,error},ids}=await trackReturning("pages",sb.from("pages").insert({id,label:label||"Page "+(pages.length+1),image_path:ip}).select(pageColumns).single());if(error)throw error;
+   const{result:{data,error},ids}=await trackReturning("pages",sb.from("pages").insert({id,label:label||"Page "+(projectPages().length+1),image_path:ip,project_id:currentProject}).select(pageColumns).single());if(error)throw error;
    if(!ids.has(String(id)))scheduleSync({table:"pages",eventType:"INSERT",new:data});
    if(!pages.some(p=>sameId(p.id,id)))await loadPages();
    if(!pages.some(p=>sameId(p.id,id)))throw new Error("The new page is no longer available");
@@ -2834,7 +2986,7 @@ async function doPrint(list){
  await hydrate();setTimeout(()=>window.print(),500);
 }
 window.addEventListener("afterprint",()=>{$("printArea").innerHTML=""});
-$("printAll").onclick=()=>pages.length?doPrint(pages):toast("Nothing to print");
+$("printAll").onclick=()=>projectPages().length?doPrint(projectPages()):toast("Nothing to print");
 $("exp").onclick=async()=>{
  if(!isAdmin){toast("Only admins can export backups");return}
  const{data:allN,error}=await allRows(count=>sb.from("notes").select("id,page_id,item_id,author,body,created_at",count?{count:"exact"}:undefined).order("created_at").order("id"));
@@ -2852,7 +3004,7 @@ $("impF").onchange=async e=>{
     const response=await fetch(p.img);if(!response.ok)throw new Error("Couldn’t read an imported image");
     const image=await shrink(await response.blob());ip=await uploadPageImage(id,image);
    }
-   const{error}=await sb.from("pages").insert({id,label:p.label||"Page",image_path:ip});if(error)throw error;
+   const{error}=await sb.from("pages").insert({id,label:p.label||"Page",image_path:ip,project_id:currentProject});if(error)throw error;
    const rows=(p.items||[]).map((i,n)=>({page_id:id,text:i.text||"",done:!!i.done,sort_order:Date.now()+n}));
    if(rows.length){const r=await sb.from("items").insert(rows);if(r.error)throw r.error}}
   await loadAll();draw(true);toast("Imported "+d.length+" pages")}catch(er){fail(er)}e.target.value=""};
@@ -2965,7 +3117,7 @@ for(const [id,event] of [["main","onclick"],["main","onchange"],["main","onkeydo
  applyTheme(saved||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"),false);
  themeBtn.onclick=()=>applyTheme(root.dataset.theme==="dark"?"light":"dark",true);
  function updateOverall(){
-  const total=items.length,done=items.reduce((n,i)=>n+(i.done?1:0),0),pc=total?Math.round(done/total*100):0;
+  const sc=scopedItems(),total=sc.length,done=sc.reduce((n,i)=>n+(i.done?1:0),0),pc=total?Math.round(done/total*100):0;
   document.getElementById("overallBar").style.width=pc+"%";
   document.getElementById("overallText").textContent=pc+"% · "+done+"/"+total;
  }
@@ -2974,14 +3126,15 @@ for(const [id,event] of [["main","onclick"],["main","onchange"],["main","onkeydo
  refreshChecks=function(){const r=baseRefresh.apply(this,arguments);updateOverall();return r};
  const baseSelect=selectPage;
  selectPage=async function(id){
+  const pg=pages.find(p=>p.id===id);if(pg&&pg.project_id&&pg.project_id!==currentProject)setProject(pg.project_id,{select:false});
   const r=await baseSelect.apply(this,arguments);
-  try{localStorage.setItem("tracker-last-page",String(id))}catch{}
+  try{localStorage.setItem("tracker-last-page:"+currentProject,String(id))}catch{}
   const m=$("main");m.classList.remove("page-enter");void m.offsetWidth;m.classList.add("page-enter");
   return r;
  };
  function goNextOpen(){
   if(annotationEdit)return;
-  const open=new Set(items.filter(i=>!i.done).map(i=>i.page_id)),order=pages.map(p=>p.id),start=Math.max(0,order.indexOf(cur));
+  const open=new Set(items.filter(i=>!i.done).map(i=>i.page_id)),order=projectPages().map(p=>p.id),start=Math.max(0,order.indexOf(cur));
   for(let k=1;k<=order.length;k++){const id=order[(start+k)%order.length];if(open.has(id)){selectPage(id);return}}
   toast("All points are checked 🎉");
  }
@@ -2997,18 +3150,25 @@ const pinned=new Set();
  const read=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}},write=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
  try{JSON.parse(read("tracker-pins","[]")).forEach(id=>pinned.add(String(id)))}catch{}
  let pf="all";
+ const isDone=p=>{const t=stat(p);return t.n>0&&t.d===t.n};
  const baseMatch=matchingPages;
  matchingPages=q=>{
-  let L=baseMatch(q);
-  if(pf==="open")L=L.filter(p=>{const s=stat(p);return s.n>s.d});
-  else if(pf==="pinned")L=L.filter(p=>pinned.has(String(p.id)));
-  else if(pf==="comments")L=L.filter(p=>(pageCommentCounts?.get(p.id)||0)>0);
-  return pinned.size?[...L.filter(p=>pinned.has(String(p.id))),...L.filter(p=>!pinned.has(String(p.id)))]:L;
+  const L=baseMatch(q);
+  return pf==="pending"?L.filter(p=>!isDone(p)):pf==="completed"?L.filter(isDone):L;
  };
+ function updateChips(){
+  const done=projectPages().filter(isDone).length;
+  document.querySelectorAll("#pageFilters [data-pf]").forEach(c=>{
+   const on=c.dataset.pf===pf,n=c.dataset.pf==="completed"?done:projectPages().length-done;
+   c.classList.toggle("on",on);c.setAttribute("aria-pressed",String(on));c.textContent=(c.dataset.pf==="completed"?"Completed":"Pending")+" ("+n+")";
+  });
+ }
  $("pageFilters").onclick=e=>{
-  const b=e.target.closest("[data-pf]");if(!b)return;
-  pf=b.dataset.pf;$("pageFilters").querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c===b));renderList();
+  const c=e.target.closest("[data-pf]");if(!c)return;
+  pf=pf===c.dataset.pf?"all":c.dataset.pf;renderList();
  };
+ const baseRL=renderList;
+ renderList=function(){const r=baseRL.apply(this,arguments);updateChips();return r};
  $("plist").addEventListener("click",e=>{
   const b=e.target.closest("[data-pin]");if(!b)return;
   e.stopPropagation();const id=b.dataset.pin;
@@ -3024,11 +3184,11 @@ const pinned=new Set();
  document.body.appendChild(dash);
  const closeDash=()=>dash.classList.remove("show");
  function openDash(){
-  const total=items.length,done=items.filter(i=>i.done).length,by=new Map();
-  items.forEach(i=>{if(i.done&&i.done_by){const k=String(i.done_by).toLowerCase();by.set(k,(by.get(k)||0)+1)}});
+  const sc=scopedItems(),total=sc.length,done=sc.filter(i=>i.done).length,by=new Map();
+  sc.forEach(i=>{if(i.done&&i.done_by){const k=String(i.done_by).toLowerCase();by.set(k,(by.get(k)||0)+1)}});
   const max=Math.max(1,...by.values()),row=(l,w,r,tag,attr)=>'<'+tag+' class="dash-row" '+(attr||"")+'><span dir="auto">'+esc(l)+'</span><span class="dash-bar"><i style="width:'+w+'%"></i></span><span>'+r+'</span></'+tag+'>';
-  const open=pages.map(p=>({p,s:stat(p)})).filter(x=>x.s.n>x.s.d).sort((a,b)=>(b.s.n-b.s.d)-(a.s.n-a.s.d)).slice(0,12);
-  $("dashBody").innerHTML=row("Overall",total?done/total*100:0,done+"/"+total+" ("+(total?Math.round(done/total*100):0)+"%)","div")+
+  const open=projectPages().map(p=>({p,s:stat(p)})).filter(x=>x.s.n>x.s.d).sort((a,b)=>(b.s.n-b.s.d)-(a.s.n-a.s.d)).slice(0,12);
+  $("dashBody").innerHTML=projRows()+row("Overall",total?done/total*100:0,done+"/"+total+" ("+(total?Math.round(done/total*100):0)+"%)","div")+
    '<h4>By member (points checked)</h4>'+([...by.entries()].sort((a,b)=>b[1]-a[1]).map(([e,n])=>row(nm(e),n/max*100,n,"div")).join("")||'<div class="empty">No checks yet</div>')+
    '<h4>Pages with the most open points</h4>'+(open.map(x=>row(x.p.label||"Untitled",x.s.pc,(x.s.n-x.s.d)+" open","button",'type="button" data-go="'+esc(x.p.id)+'"')).join("")||'<div class="empty">Everything is checked 🎉</div>');
   dash.classList.add("show");$("dashClose").focus();
@@ -3049,6 +3209,229 @@ const pinned=new Set();
   edit.history.push(cloneAnnotationStrokes(edit.strokes));edit.redo=[];edit.strokes=[];renderAnnotationEditor();
  };
  $("annotationClear").onclick=()=>clearAnnotationLayer();
+})();
+/* ---------- workspace: collapsible rail, resizable sidebar, sections, presence, dock, switcher ---------- */
+const secCollapsed=new Set(["done"]);let presenceMap=new Map();
+function pdots(pid){const a=presenceMap.get(pid);return a?'<span class="pdots" title="'+esc([...a].join(", "))+' viewing">'+"●".repeat(Math.min(a.size,3))+'</span>':""}
+function groupPages(L,fn){return L.map(fn)}
+(function(){
+ const read=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}},write=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+ const app=document.querySelector(".app"),aside=document.querySelector("aside");
+ try{JSON.parse(read("tracker-sections",'["done"]')).length>=0&&(secCollapsed.clear(),JSON.parse(read("tracker-sections",'["done"]')).forEach(k=>secCollapsed.add(k)))}catch{}
+ $("plist").addEventListener("click",e=>{
+  const b=e.target.closest("[data-sec]");if(!b)return;e.stopPropagation();
+  const k=b.dataset.sec;secCollapsed.has(k)?secCollapsed.delete(k):secCollapsed.add(k);write("tracker-sections",JSON.stringify([...secCollapsed]));renderList();
+ },true);
+ // rail
+ const setRail=on=>{document.body.classList.toggle("rail",on);$("railBtn").textContent=on?"»":"«";$("railBtn").title=on?"Expand page list (Ctrl+\\)":"Collapse page list (Ctrl+\\)";write("tracker-rail",on?"1":"0")};
+ setRail(read("tracker-rail","0")==="1");
+ $("railBtn").onclick=()=>setRail(!document.body.classList.contains("rail"));
+ // resizable sidebar
+ const w0=Number(read("tracker-side",290));if(w0>=220&&w0<=480)app.style.setProperty("--side",w0+"px");
+ const grip=document.createElement("div");grip.id="sideResize";grip.setAttribute("role","separator");grip.setAttribute("aria-orientation","vertical");grip.setAttribute("aria-label","Resize page list");grip.tabIndex=0;aside.appendChild(grip);
+ const setSide=w=>{w=Math.max(220,Math.min(480,Math.round(w)));app.style.setProperty("--side",w+"px");write("tracker-side",w);return w};
+ grip.onpointerdown=e=>{e.preventDefault();grip.setPointerCapture(e.pointerId);grip.classList.add("drag");app.classList.add("dragging")};
+ grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))setSide(e.clientX-aside.getBoundingClientRect().left)};
+ grip.onpointerup=grip.onpointercancel=()=>{grip.classList.remove("drag");app.classList.remove("dragging")};
+ grip.onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();setSide(aside.getBoundingClientRect().width+(e.key==="ArrowRight"?16:-16))}};
+ grip.ondblclick=()=>setSide(290);
+ // presence dots on pages
+ const baseRP=renderPresence;let sig="";
+ renderPresence=function(){
+  const r=baseRP.apply(this,arguments),m=new Map();
+  if(chan&&presenceConnected)for(const entries of Object.values(chan.presenceState()))for(const en of entries){
+   if(typeof en.page_id==="string"&&en.page_id&&en.user_id!==presenceUser&&typeof en.name==="string"){const a=m.get(en.page_id)||new Set();a.add(en.name.slice(0,60));m.set(en.page_id,a)}
+  }
+  presenceMap=m;const n=JSON.stringify([...m].map(([k,v])=>[k,[...v]]));if(n!==sig){sig=n;renderList()}
+  return r;
+ };
+ // docked comments
+ const setDock=on=>{document.body.classList.toggle("dock",on);$("dockBtn").setAttribute("aria-pressed",String(on));write("tracker-dock-v2",on?"1":"0")};
+ setDock(read("tracker-dock-v2","1")==="1");
+ $("dockBtn").onclick=()=>setDock(!document.body.classList.contains("dock"));
+ // quick switcher
+ const qs=document.createElement("div");qs.className="modal";qs.id="qsM";qs.setAttribute("role","dialog");qs.setAttribute("aria-modal","true");qs.setAttribute("aria-label","Quick switcher");
+ qs.innerHTML='<div class="box"><input type="search" id="qsInput" placeholder="Jump to a page or search points…" autocomplete="off" aria-label="Search pages and points"><div id="qsList" role="listbox"></div></div>';
+ document.body.appendChild(qs);
+ let results=[],qi=0;
+ const closeQs=()=>qs.classList.remove("show");
+ function renderQs(){
+  const q=$("qsInput").value.trim().toLowerCase();results=[];
+  pages.forEach(p=>{if(!q||(p.label||"").toLowerCase().includes(q)){const t=stat(p),pj=activeProjects().length>1?projects.find(x=>x.id===p.project_id)?.name+" · ":"";results.push({id:p.id,t:p.label||"Untitled",s:pj+t.d+"/"+t.n+" done"})}});
+  if(q)for(const i of items){if(results.length>=18)break;if(i.text.toLowerCase().includes(q))results.push({id:i.page_id,t:i.text.slice(0,90),s:pages.find(p=>p.id===i.page_id)?.label||""})}
+  results=results.slice(0,16);qi=Math.min(qi,Math.max(0,results.length-1));
+  $("qsList").innerHTML=results.map((r,n)=>'<button class="dash-row qs-row'+(n===qi?" on":"")+'" type="button" role="option" data-qs="'+n+'"><span dir="auto">'+esc(r.t)+'</span><span>'+esc(r.s)+'</span></button>').join("")||'<div class="empty">No matches</div>';
+  $("qsList").querySelector(".on")?.scrollIntoView({block:"nearest"});
+ }
+ const go=n=>{const r=results[n];if(r){closeQs();selectPage(r.id)}};
+ function openQs(){if(annotationEdit)return;qi=0;$("qsInput").value="";renderQs();qs.classList.add("show");$("qsInput").focus()}
+ $("qsBtn").onclick=openQs;$("qsInput").oninput=()=>{qi=0;renderQs()};
+ qs.onclick=e=>{if(e.target===qs){closeQs();return}const b=e.target.closest("[data-qs]");if(b)go(Number(b.dataset.qs))};
+ qs.onkeydown=e=>{
+  if(e.key==="Escape")closeQs();
+  else if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();qi=Math.max(0,Math.min(results.length-1,qi+(e.key==="ArrowDown"?1:-1)));renderQs()}
+  else if(e.key==="Enter"){e.preventDefault();go(qi)}
+ };
+ document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==="k"){e.preventDefault();qs.classList.contains("show")?closeQs():openQs()}
+  else if((e.ctrlKey||e.metaKey)&&e.key==="\\"&&!annotationEdit){e.preventDefault();$("railBtn").click()}
+ });
+})();
+/* ---------- notifications: tabs, mark all read, badge animation ---------- */
+(function(){
+ document.querySelectorAll("[data-nt]").forEach(c=>c.onclick=()=>{notifTab=c.dataset.nt;syncNotifTabs();$("notificationList").parentElement.scrollTop=0;renderNotifications()});
+ $("notifMarkAll").onclick=async()=>{
+  const unread=notifications.filter(n=>!n.read_at);if(!unread.length)return;
+  const now=new Date().toISOString(),{error}=await sb.from("tracker_notifications").update({read_at:now}).eq("recipient",me).is("read_at",null);
+  if(error){toast("Couldn’t mark notifications read: "+error.message);return}
+  ++notificationsVersion;unread.forEach(n=>n.read_at=now);renderNotifications();
+ };
+ const baseRN=renderNotifications;let last=0;
+ renderNotifications=function(){
+  const r=baseRN.apply(this,arguments),u=notifications.filter(n=>!n.read_at).length;
+  $("ntCount").textContent=u?"("+u+")":"";$("notifMarkAll").disabled=!u;
+  if(u>last){for(const el of [$("notificationBadge"),$("notificationsBtn")]){const c=el.id==="notificationsBtn"?"ring":"pop";el.classList.remove(c);void el.offsetWidth;el.classList.add(c)}}
+  last=u;return r;
+ };
+})();
+/* ---------- page tag in the comment box ---------- */
+(function(){
+ const baseOC=openComments;
+ openComments=function(id){
+  const r=baseOC.apply(this,arguments),tag=$("commentPageTag"),page=pages.find(p=>p.id===commentPage);
+  if(page){
+   const n=String(id).startsWith("page:")?0:its(page.id).findIndex(i=>i.id===id)+1;
+   tag.textContent="📄 "+(activeProjects().length>1?(projects.find(x=>x.id===page.project_id)?.name||"")+" · ":"")+"Page "+(page.label||"Untitled")+(n?" · Point "+n:" · Page discussion");
+   tag.hidden=false;tag.classList.remove("page-tag");void tag.offsetWidth;tag.classList.add("page-tag");
+  }else tag.hidden=true;
+  return r;
+ };
+})();
+/* ---------- close notifications by clicking outside ---------- */
+$("notificationsM").addEventListener("click",e=>{if(e.target===e.currentTarget)closeMobileLayer("notifications",hideNotifications)});
+/* ---------- projects (workspaces) ---------- */
+let projects=[],currentProject=null;
+const inProject=p=>!currentProject||p.project_id===currentProject;
+const projectPages=()=>pages.filter(inProject);
+const activeProjects=()=>projects.filter(p=>!p.archived);
+const projectColor=p=>memberColorPalette[p?.color]||"#017374";
+function scopedItems(){const ids=new Set(projectPages().map(p=>p.id));return items.filter(i=>ids.has(i.page_id))}
+function projStats(pid){const ids=new Set(pages.filter(p=>p.project_id===pid).map(p=>p.id));let d=0,n=0;for(const i of items)if(ids.has(i.page_id)){n++;if(i.done)d++}return{d,n,pc:n?Math.round(d/n*100):0}}
+function projUnread(pid){return notifications.filter(n=>!n.read_at&&pages.find(p=>String(p.id)===n.page_id)?.project_id===pid).length}
+function projTag(page){
+ if(activeProjects().length<2||!page)return"";
+ const pj=projects.find(p=>p.id===page.project_id);
+ return pj?'<span class="notif-proj" style="--pc:'+projectColor(pj)+'"><span class="proj-dot" style="--pc:'+projectColor(pj)+'"></span>'+esc(pj.name)+'</span>':"";
+}
+function projRows(){
+ const act=activeProjects();if(act.length<2)return"";
+ return '<h4>All projects</h4>'+act.map(p=>{const t=projStats(p.id);return '<button class="dash-row" type="button" data-proj="'+esc(p.id)+'"><span dir="auto"><span class="proj-dot" style="--pc:'+projectColor(p)+'"></span> '+esc(p.name)+'</span><span class="dash-bar"><i style="width:'+t.pc+'%"></i></span><span>'+t.d+"/"+t.n+'</span></button>'}).join("");
+}
+function renderProjectBtn(){
+ const b=$("projBtn"),p=projects.find(x=>x.id===currentProject);
+ b.hidden=!p;if(!p)return;
+ $("projName").textContent=p.name;$("projDot").style.setProperty("--pc",projectColor(p));
+}
+function setProject(id,{select=true}={}){
+ if(id===currentProject)return true;
+ if(annotationEdit&&!closeAnnotation())return false;
+ if(commentItem)dismissComments();
+ currentProject=id;try{localStorage.setItem("tracker-project",id)}catch{}
+ renderProjectBtn();
+ if(!select){renderList();return true}
+ let saved=null;try{saved=localStorage.getItem("tracker-last-page:"+id)}catch{}
+ const L=projectPages(),target=L.find(p=>String(p.id)===saved)||L[0];
+ if(target)selectPage(target.id);else{cur=null;notes=[];notesFor=null;draw(true)}
+ return true;
+}
+async function loadProjects(){
+ const{data,error}=await sb.from("projects").select("id,name,color,archived,sort_order").order("sort_order").order("created_at");
+ if(error){toast("Couldn’t load projects: "+error.message);return}
+ projects=data||[];
+ const cp=projects.find(p=>p.id===currentProject);
+ if(!cp||(cp.archived&&!isAdmin)){
+  let saved=null;try{saved=localStorage.getItem("tracker-project")}catch{}
+  const next=(projects.find(p=>p.id===saved&&!p.archived)||activeProjects()[0]||projects[0])?.id||null;
+  if(currentProject===null)currentProject=next;else setProject(next);
+ }
+ renderProjectBtn();
+}
+(function(){
+ const baseLA=loadAll;
+ loadAll=async function(){await loadProjects();return baseLA.apply(this,arguments)};
+ const baseRC=receiveChange;
+ receiveChange=function(change){if(change.table==="projects"){loadProjects().then(()=>{renderProjMenuIfOpen();draw()});return}return baseRC.apply(this,arguments)};
+ const baseON=openNotification;
+ openNotification=async function(id){
+  const n=notifications.find(x=>String(x.id)===String(id)),pg=n&&pages.find(p=>String(p.id)===n.page_id);
+  if(pg&&pg.project_id&&pg.project_id!==currentProject)setProject(pg.project_id,{select:false});
+  return baseON.apply(this,arguments);
+ };
+ // switcher menu
+ const menu=document.createElement("div");menu.id="projMenu";menu.className="proj-menu";menu.setAttribute("role","menu");menu.hidden=true;document.body.appendChild(menu);
+ function renderMenu(){
+  menu.innerHTML='<div class="pm-h">Projects</div>'+activeProjects().map(p=>{const t=projStats(p.id),u=projUnread(p.id);
+   return '<button class="pm-row'+(p.id===currentProject?" on":"")+'" type="button" role="menuitem" data-proj="'+esc(p.id)+'"><span class="proj-dot" style="--pc:'+projectColor(p)+'"></span><span class="pm-name" dir="auto">'+esc(p.name)+'</span>'+(u?'<span class="notification-badge">'+u+'</span>':"")+'<span class="pm-pc">'+t.pc+'%</span></button>'}).join("")+
+   (isAdmin?'<button class="pm-row pm-manage" type="button" id="projManage">⚙ Manage projects</button>':"");
+ }
+ window.renderProjMenuIfOpen=()=>{if(!menu.hidden)renderMenu();if(pm.classList.contains("show"))renderManage()};
+ const closeMenu=()=>{menu.hidden=true;$("projBtn").setAttribute("aria-expanded","false")};
+ $("projBtn").onclick=e=>{
+  e.stopPropagation();if(!menu.hidden){closeMenu();return}
+  renderMenu();menu.hidden=false;$("projBtn").setAttribute("aria-expanded","true");
+  const r=$("projBtn").getBoundingClientRect();menu.style.top=(r.bottom+6)+"px";menu.style.left=Math.max(8,Math.min(r.left,innerWidth-menu.offsetWidth-8))+"px";
+ };
+ document.addEventListener("click",e=>{if(!menu.hidden&&!menu.contains(e.target))closeMenu()});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!menu.hidden){closeMenu();$("projBtn").focus()}});
+ menu.onclick=e=>{
+  const r=e.target.closest("[data-proj]");if(r){closeMenu();setProject(r.dataset.proj);return}
+  if(e.target.closest("#projManage")){closeMenu();openManage()}
+ };
+ document.addEventListener("click",e=>{const r=e.target.closest("#dashBody [data-proj]");if(r){document.getElementById("dashM").classList.remove("show");setProject(r.dataset.proj)}});
+ // admin: manage projects
+ const pm=document.createElement("div");pm.className="modal";pm.id="projM";pm.setAttribute("role","dialog");pm.setAttribute("aria-modal","true");pm.setAttribute("aria-label","Manage projects");
+ pm.innerHTML='<div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Manage projects</h3><button class="btn" id="projClose" type="button" aria-label="Close">✕</button></div><p class="notification-hint">Every member can see every project. Archiving hides a project from the switcher; nothing is deleted.</p><div id="projManageBody"></div></div>';
+ document.body.appendChild(pm);
+ const colors=()=>Object.keys(memberColorPalette),opts=sel=>colors().map(c=>'<option value="'+c+'"'+(c===sel?" selected":"")+'>'+c+'</option>').join("");
+ function renderManage(){
+  $("projManageBody").innerHTML=projects.map(p=>'<div class="mrow pj-row" data-pid="'+esc(p.id)+'"><span class="proj-dot" style="--pc:'+projectColor(p)+'"></span><input class="pj-name" value="'+esc(p.name)+'" maxlength="80" aria-label="Project name"><select class="pj-color" aria-label="Colour">'+opts(p.color)+'</select><button class="btn pj-arch" type="button">'+(p.archived?"Restore":"Archive")+'</button></div>').join("")+
+   '<h4 style="margin:16px 0 6px;font:700 13px var(--ui);color:var(--mute)">NEW PROJECT</h4><div class="mrow pj-row"><input id="pjNewName" class="pj-name" maxlength="80" placeholder="Project name" aria-label="New project name"><select id="pjNewColor" aria-label="Colour">'+opts("teal")+'</select><button class="btn pri" id="pjCreate" type="button">＋ Create</button></div>';
+ }
+ function openManage(){if(!isAdmin)return;renderManage();pm.classList.add("show");$("pjNewName").focus()}
+ const closeManage=()=>pm.classList.remove("show");
+ $("projClose").onclick=closeManage;pm.onkeydown=e=>{if(e.key==="Escape")closeManage()};
+ pm.addEventListener("click",e=>{if(e.target===pm)closeManage()});
+ async function update(id,patch){
+  const{error}=await sb.from("projects").update(patch).eq("id",id);
+  if(error){toast("Couldn’t update project: "+error.message);return false}
+  await loadProjects();renderManage();return true;
+ }
+ pm.addEventListener("change",async e=>{
+  const row=e.target.closest("[data-pid]");if(!row)return;
+  if(e.target.classList.contains("pj-name")){const name=e.target.value.trim();if(!name){renderManage();return}await update(row.dataset.pid,{name})}
+  else if(e.target.classList.contains("pj-color"))await update(row.dataset.pid,{color:e.target.value});
+ });
+ pm.addEventListener("click",async e=>{
+  const arch=e.target.closest(".pj-arch");
+  if(arch){
+   const id=arch.closest("[data-pid]").dataset.pid,p=projects.find(x=>x.id===id);
+   if(!p.archived&&activeProjects().length<2){toast("Keep at least one active project");return}
+   if(!p.archived&&!confirm("Archive “"+p.name+"”? Members won’t see it in the switcher.")) return;
+   const wasArchived=p.archived;
+   if(await update(id,{archived:!wasArchived})&&!wasArchived&&id===currentProject)setProject(activeProjects()[0]?.id);
+   return;
+  }
+  if(e.target.id==="pjCreate"){
+   const name=$("pjNewName").value.trim();if(!name){toast("Enter a project name");return}
+   e.target.disabled=true;
+   const{data,error}=await sb.from("projects").insert({name,color:$("pjNewColor").value,created_by:me,sort_order:projects.length}).select("id").single();
+   e.target.disabled=false;
+   if(error){toast("Couldn’t create project: "+error.message);return}
+   await loadProjects();renderManage();closeManage();setProject(data.id);toast("Project created");
+  }
+ });
+ pm.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="pjNewName"){e.preventDefault();$("pjCreate").click()}});
+ window.openManage=openManage;
 })();
 </script>
 </body>
