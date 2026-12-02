@@ -106,9 +106,9 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .image-toggle[aria-expanded=true]{cursor:zoom-out}
 .shot{display:block;width:100%;border-radius:10px;border:1px solid var(--line)}
 .annotation-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.annotation-overlay.annotation-drawing{pointer-events:all;touch-action:none;cursor:url('data:image/svg+xml;utf-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="%23546e7a"/></svg>') 12 12, auto}
-.shape-armed-indicator{fill:none;stroke:#fff;stroke-width:60;opacity:.9;animation:shape-armed-pulse .9s ease-out infinite}
-@keyframes shape-armed-pulse{0%{r:140;opacity:.9}100%{r:420;opacity:0}}
+.annotation-overlay.annotation-drawing{pointer-events:all;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:url('data:image/svg+xml;utf-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="%23546e7a"/></svg>') 12 12, auto}
+.shape-armed-indicator{fill:none;stroke-width:3px;vector-effect:non-scaling-stroke;opacity:.9;pointer-events:none;filter:drop-shadow(0 0 2px #fff);transform-box:fill-box;transform-origin:center;animation:shape-armed-pulse .9s ease-out infinite}
+@keyframes shape-armed-pulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(3);opacity:0}}
 @media (prefers-reduced-motion:reduce){.shape-armed-indicator{animation:none;opacity:.6}}
 .split.image-expanded{position:fixed;inset:0;z-index:15;width:auto;height:100vh;height:100dvh;max-width:none;margin:0;padding:calc(20px + env(safe-area-inset-top,0px)) 24px calc(20px + env(safe-area-inset-bottom,0px));background:var(--bg);grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(16px,3vw,40px);overflow:hidden}
 .split.image-expanded>div:first-child{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;animation:image-slide-in-left .32s ease-out both}
@@ -264,7 +264,7 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .annotation-stage{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;background:#e6eeeb;border-radius:10px}
 .annotation-surface{position:relative;line-height:0;max-width:100%;max-height:100%}
 .annotation-surface img{display:block;max-width:100%;max-height:calc(100dvh - 180px);width:auto;height:auto}
-.annotation-surface svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.annotation-surface svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:crosshair}
 @media (max-width:800px){#annotationM .annotation-box{width:100%;height:100%;border-radius:0}.annotation-surface img{max-height:calc(100dvh - 200px)}}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--mute);cursor:pointer}
@@ -349,12 +349,12 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
  <div class="annotation-toolbar">
   <h3 id="annotationTitle">Annotate page</h3>
   <span class="color-dot" id="annotationColorDot" aria-hidden="true"></span>
-  <button class="btn" id="annotationEraser" type="button" aria-pressed="false">Eraser</button>
+  <button class="btn icon-btn" id="annotationEraser" type="button" aria-pressed="false" aria-label="Eraser" data-tooltip="Eraser (Esc to exit)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
   <button class="btn" id="annotationUndo" type="button">Undo</button>
   <button class="btn" id="annotationCancel" type="button">Cancel</button>
   <button class="btn pri" id="annotationSave" type="button">Save</button>
  </div>
- <div id="annotationHint" class="notification-hint">All layers are visible while editing. You draw on your own layer, in your assigned color. On touch devices, press and hold before dragging to draw a straight line, rectangle or circle.</div>
+ <div id="annotationHint" class="notification-hint">All layers are visible while editing. You draw on your own layer, in your assigned color. Press and hold (at the start, or by pausing at the end of a stroke) to snap it to a straight line, rectangle or circle. In eraser mode, press Esc to switch back to drawing.</div>
  <div class="annotation-stage"><div class="annotation-surface"><img id="annotationImage" alt="Page being annotated"><svg id="annotationCanvas" viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-label="Drawing area"></svg></div></div>
 </div></div>
 
@@ -1494,11 +1494,38 @@ function annotationMarkup(page){
  const entry=annotationCache.get(String(page.id));
  return annotationsVisible&&entry&&entry.imagePath===page.image_path?entry.layers.filter(layer=>layer.imagePath===page.image_path).map(layer=>strokeMarkup(layer.strokes,memberColor(layer.owner))).join(""):"";
 }
-async function fetchAnnotations(page){
- const{data,error}=await allRows(count=>sb.from("tracker_page_annotations").select("owner,image_path,revision,strokes",count?{count:"exact"}:undefined).eq("page_id",String(page.id)).order("owner"));
+const annotationMetaColumns="owner,image_path,revision";
+function validAnnotationRow(layer,withStrokes){
+ return typeof layer.owner==="string"&&typeof layer.image_path==="string"&&Number.isSafeInteger(layer.revision)&&layer.revision>=1&&(!withStrokes||validStrokes(layer.strokes));
+}
+const annotationLayer=layer=>({owner:layer.owner,imagePath:layer.image_path,revision:layer.revision,strokes:layer.strokes});
+// With a cached copy, ask only for owner/revision (a few bytes) and download stroke data solely for
+// layers that actually changed. Without one, fall back to a full download.
+async function fetchAnnotations(page,cached){
+ const pageId=String(page.id);
+ if(cached&&!cached.error&&cached.imagePath===page.image_path){
+  const known=new Map(cached.layers.map(layer=>[layer.owner,layer]));
+  const{data:meta,error:metaError}=await allRows(count=>sb.from("tracker_page_annotations").select(annotationMetaColumns,count?{count:"exact"}:undefined).eq("page_id",pageId).order("owner"));
+  if(!metaError&&meta&&meta.every(layer=>validAnnotationRow(layer,false))){
+   const stale=meta.filter(layer=>{const k=known.get(layer.owner);return !k||k.revision!==layer.revision||k.imagePath!==layer.image_path});
+   const fresh=new Map();
+   if(stale.length){
+    const results=await Promise.all(stale.map(layer=>sb.from("tracker_page_annotations").select("owner,image_path,revision,strokes").eq("page_id",pageId).eq("owner",layer.owner).maybeSingle()));
+    for(const result of results){
+     if(result.error)throw result.error;
+     if(result.data){
+      if(!validAnnotationRow(result.data,true))throw new Error("Invalid saved annotations");
+      fresh.set(result.data.owner,annotationLayer(result.data));
+     }
+    }
+   }
+   return{imagePath:page.image_path,layers:meta.flatMap(layer=>{const next=fresh.get(layer.owner)||(stale.includes(layer)?null:known.get(layer.owner));return next?[next]:[]})};
+  }
+ }
+ const{data,error}=await allRows(count=>sb.from("tracker_page_annotations").select("owner,image_path,revision,strokes",count?{count:"exact"}:undefined).eq("page_id",pageId).order("owner"));
  if(error)throw error;
- if(!data||data.some(layer=>typeof layer.owner!=="string"||typeof layer.image_path!=="string"||!Number.isSafeInteger(layer.revision)||layer.revision<1||!validStrokes(layer.strokes)))throw new Error("Invalid saved annotations");
- return {imagePath:page.image_path,layers:data.map(layer=>({owner:layer.owner,imagePath:layer.image_path,revision:layer.revision,strokes:layer.strokes}))};
+ if(!data||data.some(layer=>!validAnnotationRow(layer,true)))throw new Error("Invalid saved annotations");
+ return{imagePath:page.image_path,layers:data.map(annotationLayer)};
 }
 function ensurePageAnnotations(){
  const page=P();if(!page?.image_path)return;
@@ -1536,7 +1563,7 @@ async function openAnnotationManager(page){
  if(annotationManagerOpening||annotationManager?.saving)return;
  annotationManagerOpening=true;
  try{
-  const entry=await fetchAnnotations(page);
+  const entry=await fetchAnnotations(page,annotationCache.get(String(page.id)));
   if(!P()||P().id!==page.id||P().image_path!==page.image_path)throw new Error("The page changed while opening annotations");
   annotationLoads.delete(String(page.id));annotationCache.set(String(page.id),entry);
   annotationManager={pageId:page.id,imagePath:page.image_path,entry,saving:false};
@@ -1558,7 +1585,7 @@ async function deleteAnnotationLayer(index){
   const id=String(manager.pageId);annotationLoads.delete(id);annotationCache.set(id,manager.entry);
   draw(true);
   try{
-   const entry=await fetchAnnotations({id:manager.pageId,image_path:manager.imagePath});
+   const entry=await fetchAnnotations({id:manager.pageId,image_path:manager.imagePath},annotationCache.get(id));
    if(annotationManager===manager){manager.entry=entry;annotationCache.set(id,entry);draw(true)}
    toast("Annotations deleted for everyone");
   }catch(error){toast("Annotations deleted, but couldn’t refresh other layers: "+error.message)}
@@ -1601,7 +1628,7 @@ async function openAnnotation(page,inline=false){
  if(annotationOpening||annotationEdit)return;
  annotationOpening=true;
  try{
-  const [entry,blob]=await Promise.all([fetchAnnotations(page),inline?Promise.resolve(null):fetchImageBlob(page.image_path)]);
+  const [entry,blob]=await Promise.all([fetchAnnotations(page,annotationCache.get(String(page.id))),inline?Promise.resolve(null):fetchImageBlob(page.image_path)]);
   if(!P()||P().id!==page.id||P().image_path!==page.image_path)throw new Error("The page changed while opening the editor");
   if(inline){
    const split=$("main").querySelector(".split.image-expanded"),image=$("shotToggle")?.querySelector("img");
@@ -1621,7 +1648,7 @@ async function openAnnotation(page,inline=false){
   const own=entry.layers.find(layer=>layer.owner===me);
   const strokes=own?.imagePath===page.image_path?own.strokes.slice():[];
   const otherMarkup=entry.layers.filter(layer=>layer.owner!==me&&layer.imagePath===page.image_path).map(layer=>strokeMarkup(layer.strokes,memberColor(layer.owner))).join("");
-  annotationEdit={pageId:page.id,imagePath:page.image_path,revision:own?.revision||0,strokes,startSnapshot:JSON.stringify(strokes),history:[],otherMarkup,color:memberColor(me),pointer:null,pointerOperation:null,pointerSnapshot:null,pointerChanged:false,eraser:false,saving:false,inline,shapeTimer:null,shapeArmed:false,shapeStartClient:null};
+  annotationEdit={pageId:page.id,imagePath:page.image_path,revision:own?.revision||0,strokes,startSnapshot:JSON.stringify(strokes),history:[],otherMarkup,color:memberColor(me),pointer:null,pointerOperation:null,pointerSnapshot:null,pointerChanged:false,eraser:false,saving:false,inline,shapeTimer:null,shapeArmed:false,shapeAnchor:null,pathEl:null};
   if(inline){draw(true);renderAnnotationEditor();$("zoomAnnotationCancel").focus()}
   else{renderAnnotationEditor();$("annotationM").classList.add("show");$("annotationCancel").focus()}
  }catch(error){toast("Couldn’t open annotations: "+error.message)}
@@ -1659,7 +1686,7 @@ async function saveAnnotation(){
   layers.push({owner:me,imagePath:edit.imagePath,revision:data,strokes:edit.strokes});
   annotationCache.set(id,{imagePath:edit.imagePath,layers});
   edit.startSnapshot=JSON.stringify(edit.strokes);edit.history=[];edit.saving=false;closeAnnotation();draw(true);
-  const request=fetchAnnotations({id:edit.pageId,image_path:edit.imagePath});annotationLoads.set(id,request);
+  const request=fetchAnnotations({id:edit.pageId,image_path:edit.imagePath},annotationCache.get(id));annotationLoads.set(id,request);
   try{
    const entry=await request;
    if(annotationLoads.get(id)===request){annotationLoads.delete(id);annotationCache.set(id,entry);if(P()?.id===edit.pageId)draw(true)}
@@ -1682,8 +1709,9 @@ function toggleAnnotationEraser(){
  annotationEdit.eraser=!annotationEdit.eraser;
  renderAnnotationEditor();
 }
-// Touch devices: press and hold near the start point, like a note app's shape tool, to
-// have the drag below snap to the closest of a straight line, rectangle or circle.
+// Press and hold (still, within a small tolerance) at the start of a stroke, or pause at its end,
+// to snap the stroke to the closest of a straight line, rectangle or circle. The snapped shape
+// previews live while you keep dragging and is committed on release.
 const SHAPE_HOLD_MS=400,SHAPE_MOVE_TOLERANCE=10;
 function classifyShapePoints(points){
  if(points.length<3)return points;
@@ -1706,10 +1734,45 @@ function classifyShapePoints(points){
  for(let i=0;i<=steps;i++){const a=(i/steps)*Math.PI*2;circle.push(clampPoint(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry))}
  return circle;
 }
-function armShapeIndicator(canvas,point){
+function strokePathData(points){
+ return points.map((p,i)=>(i?"L":"M")+p.join(" ")).join(" ")+(points.length===1?" l 0.01 0":"");
+}
+function paintActiveStroke(edit){
+ const path=edit.pathEl;if(!path||!path.isConnected)return;
+ const points=edit.strokes[edit.strokes.length-1].points;
+ path.setAttribute("d",strokePathData(edit.shapeArmed?classifyShapePoints(points):points));
+}
+function scheduleShapeHold(canvas,event){
+ const edit=annotationEdit;if(!edit||edit.shapeArmed)return;
+ clearTimeout(edit.shapeTimer);
+ edit.shapeAnchor={x:event.clientX,y:event.clientY};
+ edit.shapeTimer=setTimeout(()=>{
+  if(annotationEdit!==edit||edit.pointer!==event.pointerId||edit.pointerOperation!=="draw"||edit.shapeArmed)return;
+  const points=edit.strokes[edit.strokes.length-1].points;
+  edit.shapeArmed=true;armShapeIndicator(canvas,points[points.length-1],edit.color);paintActiveStroke(edit);
+ },SHAPE_HOLD_MS);
+}
+// Ramer–Douglas–Peucker: drops redundant points so saved layers (and every later read) stay small.
+function simplifyStrokePoints(points,tolerance=6){
+ const deduped=points.filter((p,i)=>!i||p[0]!==points[i-1][0]||p[1]!==points[i-1][1]);
+ if(deduped.length<3)return deduped;
+ const keep=new Uint8Array(deduped.length);keep[0]=keep[deduped.length-1]=1;
+ const stack=[[0,deduped.length-1]];
+ while(stack.length){
+  const [a,b]=stack.pop();let far=-1,index=0;
+  for(let i=a+1;i<b;i++){
+   const d=pointSegmentDistance(deduped[i][0],deduped[i][1],deduped[a][0],deduped[a][1],deduped[b][0],deduped[b][1]);
+   if(d>far){far=d;index=i}
+  }
+  if(far>tolerance){keep[index]=1;stack.push([a,index],[index,b])}
+ }
+ return deduped.filter((p,i)=>keep[i]);
+}
+function armShapeIndicator(canvas,point,color){
  const indicator=document.createElementNS("http://www.w3.org/2000/svg","circle");
  indicator.setAttribute("class","shape-armed-indicator");
- indicator.setAttribute("cx",point[0]);indicator.setAttribute("cy",point[1]);indicator.setAttribute("r","140");
+ indicator.setAttribute("stroke",color||"#546e7a");
+ indicator.setAttribute("cx",point[0]);indicator.setAttribute("cy",point[1]);indicator.setAttribute("r","200");
  canvas.appendChild(indicator);
  if(navigator.vibrate)navigator.vibrate(10);
 }
@@ -1742,47 +1805,39 @@ function startAnnotationPointer(e){
  annotationEdit.pointerChanged=false;
  annotationEdit.pointerOperation=annotationEdit.eraser?"erase":"draw";
  canvas.setPointerCapture(e.pointerId);
- if(annotationEdit.pointerOperation==="erase"){clearTimeout(annotationEdit.shapeTimer);annotationEdit.shapeArmed=false;annotationEdit.shapeStartClient=null;eraseAnnotationAt(e);return}
+ if(annotationEdit.pointerOperation==="erase"){clearTimeout(annotationEdit.shapeTimer);annotationEdit.shapeArmed=false;annotationEdit.shapeAnchor=null;eraseAnnotationAt(e);return}
  annotationEdit.strokes.push({points:[point]});
  annotationEdit.shapeArmed=false;
  annotationEdit.pointerChanged=true;renderAnnotationEditor();
- clearTimeout(annotationEdit.shapeTimer);
- if(e.pointerType==="touch"){
-  annotationEdit.shapeStartClient={x:e.clientX,y:e.clientY};
-  annotationEdit.shapeTimer=setTimeout(()=>{
-   if(annotationEdit&&annotationEdit.pointer===e.pointerId&&!annotationEdit.shapeArmed){
-    annotationEdit.shapeArmed=true;armShapeIndicator(canvas,point);
-   }
-  },SHAPE_HOLD_MS);
- }else annotationEdit.shapeStartClient=null;
+ annotationEdit.pathEl=canvas.lastElementChild;
+ scheduleShapeHold(canvas,e);
 }
 function moveAnnotationPointer(e){
- if(!annotationEdit||annotationEdit.pointer!==e.pointerId)return;
- if(annotationEdit.pointerOperation==="erase"){eraseAnnotationAt(e);return}
- if(annotationEdit.shapeStartClient&&!annotationEdit.shapeArmed){
-  const dx=e.clientX-annotationEdit.shapeStartClient.x,dy=e.clientY-annotationEdit.shapeStartClient.y;
-  if(Math.hypot(dx,dy)>SHAPE_MOVE_TOLERANCE){clearTimeout(annotationEdit.shapeTimer);annotationEdit.shapeStartClient=null}
- }
- const points=annotationEdit.strokes[annotationEdit.strokes.length-1].points,point=annotationPoint(e),last=points[points.length-1];
+ const edit=annotationEdit;
+ if(!edit||edit.pointer!==e.pointerId)return;
+ if(edit.pointerOperation==="erase"){eraseAnnotationAt(e);return}
+ // Moving beyond the tolerance restarts the hold timer from the new spot, so only a real pause arms it.
+ if(!edit.shapeArmed&&edit.shapeAnchor&&Math.hypot(e.clientX-edit.shapeAnchor.x,e.clientY-edit.shapeAnchor.y)>SHAPE_MOVE_TOLERANCE)scheduleShapeHold(e.currentTarget,e);
+ const points=edit.strokes[edit.strokes.length-1].points,point=annotationPoint(e),last=points[points.length-1];
  if(point[0]!==last[0]||point[1]!==last[1]){
-  points.push(point);
-  e.currentTarget.lastElementChild.setAttribute("d",points.map((p,i)=>(i?"L":"M")+p.join(" ")).join(" "));
+  points.push(point);paintActiveStroke(edit);
  }
 }
 function finishAnnotationPointer(e,cancelled){
  if(!annotationEdit||annotationEdit.pointer!==e.pointerId)return;
  clearTimeout(annotationEdit.shapeTimer);
  if(cancelled)annotationEdit.strokes=annotationEdit.pointerSnapshot;
- else if(annotationEdit.pointerOperation==="draw"&&annotationEdit.shapeArmed){
+ else if(annotationEdit.pointerOperation==="draw"){
   const stroke=annotationEdit.strokes[annotationEdit.strokes.length-1];
-  stroke.points=classifyShapePoints(stroke.points);
+  stroke.points=annotationEdit.shapeArmed?classifyShapePoints(stroke.points):simplifyStrokePoints(stroke.points);
  }
  if(!cancelled&&annotationEdit.pointerChanged)annotationEdit.history.push(annotationEdit.pointerSnapshot);
  annotationEdit.pointer=null;annotationEdit.pointerOperation=null;annotationEdit.pointerSnapshot=null;
- annotationEdit.pointerChanged=false;annotationEdit.shapeArmed=false;annotationEdit.shapeStartClient=null;
+ annotationEdit.pointerChanged=false;annotationEdit.shapeArmed=false;annotationEdit.shapeAnchor=null;annotationEdit.pathEl=null;
  renderAnnotationEditor();
 }
 function bindAnnotationCanvas(canvas){
+ canvas.oncontextmenu=e=>e.preventDefault();
  canvas.onpointerdown=startAnnotationPointer;canvas.onpointermove=moveAnnotationPointer;
  canvas.onpointerup=e=>finishAnnotationPointer(e,false);
  canvas.onpointercancel=e=>finishAnnotationPointer(e,true);
@@ -1792,7 +1847,11 @@ bindAnnotationCanvas($("annotationCanvas"));
 document.addEventListener("keydown",e=>{
  if(!annotationEdit)return;
  if(annotationEdit.inline&&document.querySelector(".modal.show"))return;
- if(e.key==="Escape"){e.preventDefault();closeAnnotation();return}
+ if(e.key==="Escape"){
+  e.preventDefault();
+  if(annotationEdit.eraser){if(annotationEdit.pointer===null&&!annotationEdit.saving)toggleAnnotationEraser();return}
+  closeAnnotation();return
+ }
  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey){
   if(e.key.toLowerCase()==="z"&&!e.target?.matches("input,textarea,[contenteditable=true]")){e.preventDefault();undoAnnotation()}
   if(e.key.toLowerCase()==="s"){e.preventDefault();saveAnnotation()}
@@ -1895,6 +1954,7 @@ function renderGallery(){
 }
 const commentIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H6l-3 3v-6a8.5 8.5 0 1 1 18-3.5Z"/></svg>';
 const pageIcons={
+ eraser:'<path d=\"m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21\"/><path d=\"M22 21H7\"/><path d=\"m5 11 9 9\"/>',
  annotate:'<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17l-1 3Z"/><path d="m14 8 3 3M14 19h6M17 16v6"/>',
  hide:'<path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.8 5.2A10.7 10.7 0 0 1 12 5c5 0 8.4 4.1 9.5 7a12.7 12.7 0 0 1-2.8 4M6.3 6.4A13.2 13.2 0 0 0 2.5 12c1.1 2.9 4.5 7 9.5 7 1.3 0 2.5-.3 3.6-.8"/>',
  show:'<path d="M2.5 12C3.6 9.1 7 5 12 5s8.4 4.1 9.5 7c-1.1 2.9-4.5 7-9.5 7s-8.4-4.1-9.5-7Z"/><circle cx="12" cy="12" r="3"/>',
@@ -1975,7 +2035,7 @@ function renderMain(){
  const editing=!!(imageExpanded&&annotationEdit?.inline&&annotationEdit.pageId===p.id&&annotationEdit.imagePath===p.image_path);
  const zoomTools=editing?'<div class="zoom-edit-tools" role="group" aria-label="Drawing tools">'+
   '<span class="color-dot" style="--dot:'+annotationEdit.color+'" aria-hidden="true"></span>'+
-  '<button class="btn" id="zoomAnnotationEraser" type="button" aria-pressed="'+annotationEdit.eraser+'">Eraser</button>'+
+  '<button class="btn icon-btn" id="zoomAnnotationEraser" type="button" aria-pressed="'+annotationEdit.eraser+'" aria-label="Eraser" data-tooltip="Eraser (Esc to exit)">'+pageIcon("eraser")+'</button>'+
   '<button class="btn" id="zoomAnnotationUndo" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)||!annotationEdit.history.length?" disabled":"")+'>Undo</button><button class="btn" id="zoomAnnotationCancel" type="button"'+(annotationEdit.saving?" disabled":"")+'>Cancel</button><button class="btn pri" id="zoomAnnotationSave" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)?" disabled":"")+'>Save</button></div>':
   '<button class="btn icon-btn" id="zoomAnnotate" type="button" aria-label="Annotate" data-tooltip="Annotate">'+pageIcon("annotate")+'</button><button class="btn icon-btn" type="button" data-annotation-visibility aria-label="'+(annotationsVisible?"Hide":"Show")+' annotations" data-tooltip="'+(annotationsVisible?"Hide":"Show")+' annotations">'+pageIcon(annotationsVisible?"hide":"show")+'</button><button class="btn icon-btn" id="zoomManageAnnotations" type="button" aria-label="Manage annotations" data-tooltip="Manage annotations">'+pageIcon("layers")+'</button>';
  const A=its(p.id),s=stat(p),counts=commentCounts();
