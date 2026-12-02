@@ -283,6 +283,42 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
  .pp img{max-width:100%;max-height:140mm;display:block;margin:0 auto 6mm}
  .pp li{margin:4px 0;list-style:none}.pp .d{text-decoration:line-through;color:#555}.pp .q{margin-inline-start:20px;font-size:.9em;color:#333}
 }
+/* ---- modern polish: theme, motion, progress ---- */
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1a19;--card:#152524;--ink:#e3f1ee;--mute:#9bb5b0;--line:#2a4240;--acc:#3fb8a8;--acc2:#1c3633;--soft:#2f5a55;--note:#3a3320;--comment:#5fd0c0}
+:root[data-theme=dark] .btn.pri{background:#0e8c82;border-color:#0e8c82;color:#fff}
+:root[data-theme=dark] .nt{background:#1d3331;border-color:#2f5a55}
+:root[data-theme=dark] .btn:hover{box-shadow:0 3px 12px #0006}
+body{transition:background-color .3s ease,color .3s ease}
+header{backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);background:color-mix(in srgb,var(--card) 88%,transparent);transition:background-color .3s ease,border-color .3s ease}
+.btn:active{transform:scale(.96)}
+.panel{transition:box-shadow .25s ease,background-color .3s ease}
+.panel:hover{box-shadow:0 8px 28px #01737414}
+.it{transition:background-color .2s ease,transform .2s ease,box-shadow .2s ease}
+.it:hover{transform:translateX(2px)}
+.chip{transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .16s ease}
+.chip:active{transform:scale(.95)}
+input[type=checkbox]{accent-color:var(--acc);transition:transform .15s ease}
+input[type=checkbox]:active{transform:scale(1.25)}
+.modal.show .box{animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+.modal.show{animation:fadeIn .18s ease}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#main.page-enter .panel{animation:rise .32s cubic-bezier(.2,.8,.2,1)}
+.hdr-progress{display:flex;align-items:center;gap:8px;font:600 13px/1 sans-serif;color:var(--mute);margin-right:auto;margin-left:8px}
+.hdr-progress i{display:block;width:clamp(80px,14vw,170px);height:7px;background:var(--acc2);border-radius:99px;overflow:hidden}
+.hdr-progress b{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--sun));border-radius:inherit;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.theme-btn{width:40px;justify-content:center;padding:6px}
+kbd{font:600 11px/1 sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 5px;color:var(--mute)}
+@media (max-width:800px){.hdr-progress{order:3;flex:1 1 100%;margin:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.pin-btn{border:0;background:transparent;font:18px/1 sans-serif;color:var(--mute);padding:4px 6px;border-radius:8px;transition:transform .18s ease,color .18s ease}
+.pin-btn:hover{transform:scale(1.2);color:var(--sun)}.pin-btn.on{color:var(--sun)}
+#pageFilters{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.dash-row{display:grid;grid-template-columns:minmax(80px,1.2fr) 2fr auto;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;font:14px/1.3 sans-serif;background:none;border:0;width:100%;text-align:start;transition:background-color .18s ease}
+button.dash-row:hover{background:var(--acc2)}
+.dash-bar{height:8px;border-radius:99px;background:var(--acc2);overflow:hidden}.dash-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--sun));border-radius:inherit;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+#dashM h4{margin:14px 0 4px;font:700 13px/1 sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 </style>
 </head>
 <body>
@@ -300,11 +336,16 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 <div id="app" style="display:none">
 <header>
  <h1>📖 Page Review Tracker</h1>
+ <div class="hdr-progress" id="overall" title="Points checked across all pages"><span id="overallText">0%</span><i><b id="overallBar"></b></i></div>
  <div class="tools">
   <span id="live">Connecting…</span>
   <span id="refreshStatus" role="status" hidden></span>
   <button class="btn presence-btn" id="presenceBtn" aria-haspopup="dialog">Online members: connecting…</button>
   <button class="btn" id="notificationsBtn" aria-haspopup="dialog" aria-label="Notifications">🔔 Notifications <span class="notification-badge" id="notificationBadge" hidden>0</span></button>
+  <button class="btn" id="nextOpenBtn" title="Jump to the next page with unchecked points (N)">Next open <kbd>N</kbd></button>
+  <button class="btn theme-btn" id="dashBtn" type="button" aria-label="Progress dashboard" title="Progress dashboard">📊</button>
+  <button class="btn theme-btn" id="sizeBtn" type="button" aria-label="Change text size" title="Text size">Aa</button>
+  <button class="btn theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button>
   <button class="btn pri" id="addBtn">＋ Add page</button>
   <button class="btn" id="sideToggle" aria-label="Open menu" aria-controls="sidePanel" aria-expanded="false">☰ Menu</button>
  </div>
@@ -330,6 +371,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
   <div class="overall"><b id="ovT">0 of 0 points done</b><div class="bar"><i id="ovB" style="width:0"></i></div></div>
   <div class="page-nav-head"><strong>Pages</strong><button class="btn" id="galleryBtn" aria-haspopup="dialog">▦ Gallery</button></div>
   <input type="search" id="q" placeholder="Search pages or points…">
+  <div id="pageFilters" role="group" aria-label="Filter pages"><button class="chip on" data-pf="all">All</button><button class="chip" data-pf="open">Open</button><button class="chip" data-pf="pinned">★ Pinned</button><button class="chip" data-pf="comments">Comments</button></div>
   <div class="plist" id="plist"></div>
  </aside>
  <div class="main" id="main"></div>
@@ -350,6 +392,8 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
   <h3 id="annotationTitle">Annotate page</h3>
   <span class="color-dot" id="annotationColorDot" aria-hidden="true"></span>
   <button class="btn icon-btn" id="annotationEraser" type="button" aria-pressed="false" aria-label="Eraser" data-tooltip="Eraser (Esc to exit)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+  <input type="range" id="eraserSize" min="8" max="40" value="14" title="Eraser size ( [ and ] )" aria-label="Eraser size" style="width:80px">
+  <button class="btn" id="annotationClear" type="button" title="Remove all of your strokes (can be undone)">Clear</button>
   <button class="btn" id="annotationUndo" type="button">Undo</button>
   <button class="btn" id="annotationCancel" type="button">Cancel</button>
   <button class="btn pri" id="annotationSave" type="button">Save</button>
@@ -888,7 +932,7 @@ async function loadAllData(){
  if(pageVersion===pagesVersion)pages=a.data.sort(comparePages);if(itemVersion===itemsVersion)replaceItems(b.data);
  if(memberVersion===membersVersion&&m.error)toast("Couldn’t load members: "+m.error.message);
  if(memberVersion===membersVersion&&!m.error&&m.data){members=m.data;isAdmin=members.some(member=>member.email.toLowerCase()===me&&member.role==="admin");$("adminActions").hidden=!isAdmin}
- if(!cur||!P())cur=pages[0]?.id||null;
+ if(!cur||!P()){let saved=null;try{saved=localStorage.getItem("tracker-last-page")}catch{}cur=pages.find(p=>String(p.id)===saved)?.id||pages[0]?.id||null}
  await Promise.all([loadNotes(),loadPageCommentCounts()]);
 }
 async function loadPages(){
@@ -1648,7 +1692,7 @@ async function openAnnotation(page,inline=false){
   const own=entry.layers.find(layer=>layer.owner===me);
   const strokes=own?.imagePath===page.image_path?own.strokes.slice():[];
   const otherMarkup=entry.layers.filter(layer=>layer.owner!==me&&layer.imagePath===page.image_path).map(layer=>strokeMarkup(layer.strokes,memberColor(layer.owner))).join("");
-  annotationEdit={pageId:page.id,imagePath:page.image_path,revision:own?.revision||0,strokes,startSnapshot:JSON.stringify(strokes),history:[],otherMarkup,color:memberColor(me),pointer:null,pointerOperation:null,pointerSnapshot:null,pointerChanged:false,eraser:false,saving:false,inline,shapeTimer:null,shapeArmed:false,shapeAnchor:null,pathEl:null};
+  annotationEdit={pageId:page.id,imagePath:page.image_path,revision:own?.revision||0,strokes,startSnapshot:JSON.stringify(strokes),history:[],otherMarkup,color:memberColor(me),pointer:null,pointerOperation:null,pointerSnapshot:null,pointerChanged:false,eraser:false,saving:false,inline,shapeTimer:null,shapeArmed:false,shapeAnchor:null,pathEl:null,redo:[]};
   if(inline){draw(true);renderAnnotationEditor();$("zoomAnnotationCancel").focus()}
   else{renderAnnotationEditor();$("annotationM").classList.add("show");$("annotationCancel").focus()}
  }catch(error){toast("Couldn’t open annotations: "+error.message)}
@@ -1670,7 +1714,13 @@ function annotationPoint(event){
 }
 function undoAnnotation(){
  if(!annotationEdit||annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)||!annotationEdit.history.length)return;
+ annotationEdit.redo.push(cloneAnnotationStrokes(annotationEdit.strokes));
  annotationEdit.strokes=annotationEdit.history.pop();renderAnnotationEditor();
+}
+function redoAnnotation(){
+ const edit=annotationEdit;
+ if(!edit||edit.saving||edit.pointer!==null||!edit.redo.length)return;
+ edit.history.push(cloneAnnotationStrokes(edit.strokes));edit.strokes=edit.redo.pop();renderAnnotationEditor();
 }
 async function saveAnnotation(){
  const edit=annotationEdit;
@@ -1713,6 +1763,7 @@ function toggleAnnotationEraser(){
 // to snap the stroke to the closest of a straight line, rectangle or circle. The snapped shape
 // previews live while you keep dragging and is committed on release.
 const SHAPE_HOLD_MS=400,SHAPE_MOVE_TOLERANCE=10;
+let eraserRadius=14;
 function classifyShapePoints(points){
  if(points.length<3)return points;
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
@@ -1782,7 +1833,7 @@ function pointSegmentDistance(px,py,ax,ay,bx,by){
  return Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
 }
 function eraseAnnotationAt(event){
- const edit=annotationEdit,rect=event.currentTarget.getBoundingClientRect(),radius=14;
+ const edit=annotationEdit,rect=event.currentTarget.getBoundingClientRect(),radius=eraserRadius;
  const x=event.clientX-rect.left,y=event.clientY-rect.top;
  const touches=stroke=>{
   const points=stroke.points.map(point=>[point[0]*rect.width/10000,point[1]*rect.height/10000]);
@@ -1831,7 +1882,7 @@ function finishAnnotationPointer(e,cancelled){
   const stroke=annotationEdit.strokes[annotationEdit.strokes.length-1];
   stroke.points=annotationEdit.shapeArmed?classifyShapePoints(stroke.points):simplifyStrokePoints(stroke.points);
  }
- if(!cancelled&&annotationEdit.pointerChanged)annotationEdit.history.push(annotationEdit.pointerSnapshot);
+ if(!cancelled&&annotationEdit.pointerChanged){annotationEdit.history.push(annotationEdit.pointerSnapshot);annotationEdit.redo=[]}
  annotationEdit.pointer=null;annotationEdit.pointerOperation=null;annotationEdit.pointerSnapshot=null;
  annotationEdit.pointerChanged=false;annotationEdit.shapeArmed=false;annotationEdit.shapeAnchor=null;annotationEdit.pathEl=null;
  renderAnnotationEditor();
@@ -1852,6 +1903,9 @@ document.addEventListener("keydown",e=>{
   if(annotationEdit.eraser){if(annotationEdit.pointer===null&&!annotationEdit.saving)toggleAnnotationEraser();return}
   closeAnnotation();return
  }
+ const typing=e.target?.matches?.("input,textarea,select,[contenteditable=true]");
+ if(!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()==="e"){e.preventDefault();toggleAnnotationEraser();return}
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!typing&&((e.shiftKey&&e.key.toLowerCase()==="z")||(!e.shiftKey&&e.key.toLowerCase()==="y"))){e.preventDefault();redoAnnotation();return}
  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey){
   if(e.key.toLowerCase()==="z"&&!e.target?.matches("input,textarea,[contenteditable=true]")){e.preventDefault();undoAnnotation()}
   if(e.key.toLowerCase()==="s"){e.preventDefault();saveAnnotation()}
@@ -1938,7 +1992,7 @@ function renderList(){
   const label="Page comments for "+(p.label||"Untitled")+(pageCommentCounts?(count?" ("+count+" comment"+(count===1?"":"s")+")":" (no comments)"):(pageCommentCountsError?" (status unavailable)":" (loading)"));
   return '<div class="pi'+(p.id===cur?" on":"")+'" data-page-row="'+esc(p.id)+'"><button class="pi-select" data-id="'+esc(p.id)+'"'+(p.id===cur?' aria-current="page"':'')+'>'+
   '<span><span class="nm" dir="auto">'+esc(p.label||"Untitled")+'</span><br><small>'+s.d+'/'+s.n+' done'+(s.n&&s.d===s.n?" ✓":"")+'</small><span class="bar"><i style="width:'+s.pc+'%"></i></span></span></button>'+
-  '<button class="page-comment-btn'+(count?" has":"")+'" data-page-comments="'+esc(p.id)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+commentIcon+(count?' <span>'+count+'</span>':"")+'</button></div>'}).join("")||'<div class="empty">No pages yet</div>');
+  '<button class="pin-btn'+(pinned.has(String(p.id))?" on":"")+'" data-pin="'+esc(p.id)+'" aria-pressed="'+pinned.has(String(p.id))+'" aria-label="Pin page" title="Pin page">'+(pinned.has(String(p.id))?"★":"☆")+'</button><button class="page-comment-btn'+(count?" has":"")+'" data-page-comments="'+esc(p.id)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+commentIcon+(count?' <span>'+count+'</span>':"")+'</button></div>'}).join("")||'<div class="empty">No pages yet</div>');
  if($("galleryM").classList.contains("show"))renderGallery();
 }
 function renderGallery(){
@@ -2036,7 +2090,7 @@ function renderMain(){
  const zoomTools=editing?'<div class="zoom-edit-tools" role="group" aria-label="Drawing tools">'+
   '<span class="color-dot" style="--dot:'+annotationEdit.color+'" aria-hidden="true"></span>'+
   '<button class="btn icon-btn" id="zoomAnnotationEraser" type="button" aria-pressed="'+annotationEdit.eraser+'" aria-label="Eraser" data-tooltip="Eraser (Esc to exit)">'+pageIcon("eraser")+'</button>'+
-  '<button class="btn" id="zoomAnnotationUndo" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)||!annotationEdit.history.length?" disabled":"")+'>Undo</button><button class="btn" id="zoomAnnotationCancel" type="button"'+(annotationEdit.saving?" disabled":"")+'>Cancel</button><button class="btn pri" id="zoomAnnotationSave" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)?" disabled":"")+'>Save</button></div>':
+  '<button class="btn" id="zoomAnnotationClear" type="button" title="Remove all of your strokes (can be undone)">Clear</button><button class="btn" id="zoomAnnotationUndo" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)||!annotationEdit.history.length?" disabled":"")+'>Undo</button><button class="btn" id="zoomAnnotationCancel" type="button"'+(annotationEdit.saving?" disabled":"")+'>Cancel</button><button class="btn pri" id="zoomAnnotationSave" type="button"'+(annotationEdit.saving||annotationEdit.pointer!==null||!annotationChanged(annotationEdit)?" disabled":"")+'>Save</button></div>':
   '<button class="btn icon-btn" id="zoomAnnotate" type="button" aria-label="Annotate" data-tooltip="Annotate">'+pageIcon("annotate")+'</button><button class="btn icon-btn" type="button" data-annotation-visibility aria-label="'+(annotationsVisible?"Hide":"Show")+' annotations" data-tooltip="'+(annotationsVisible?"Hide":"Show")+' annotations">'+pageIcon(annotationsVisible?"hide":"show")+'</button><button class="btn icon-btn" id="zoomManageAnnotations" type="button" aria-label="Manage annotations" data-tooltip="Manage annotations">'+pageIcon("layers")+'</button>';
  const A=its(p.id),s=stat(p),counts=commentCounts();
  const list=A.map((it,i)=>({it,i})).filter(({it})=>filter==="all"||(filter==="open"?!it.done:it.done));
@@ -2172,6 +2226,7 @@ $("main").onclick=async e=>{
  if(t.id==="bAnnotate"||t.id==="zoomAnnotate"){await openAnnotation(p,t.id==="zoomAnnotate");return}
  if(t.id==="zoomAnnotationEraser"){toggleAnnotationEraser();return}
  if(t.id==="zoomAnnotationUndo"){undoAnnotation();return}
+ if(t.id==="zoomAnnotationClear"){clearAnnotationLayer();return}
  if(t.id==="zoomAnnotationCancel"){closeAnnotation();return}
  if(t.id==="zoomAnnotationSave"){await saveAnnotation();return}
  if("annotationVisibility" in d){annotationsVisible=!annotationsVisible;draw(true);return}
@@ -2903,6 +2958,100 @@ for(const [id,event] of [["main","onclick"],["main","onchange"],["main","onkeydo
  const element=$(id),handler=element[event];
  element[event]=async function(e){refreshActions++;try{return await handler.call(this,e)}finally{refreshActions--}};
 }
+/* ---------- theme, overall progress, next-open, last page ---------- */
+(function(){
+ const root=document.documentElement,themeBtn=document.getElementById("themeBtn");
+ let saved=null;try{saved=localStorage.getItem("tracker-theme")}catch{}
+ const applyTheme=(t,persist)=>{root.dataset.theme=t;themeBtn.textContent=t==="dark"?"☀️":"🌙";if(persist)try{localStorage.setItem("tracker-theme",t)}catch{}};
+ applyTheme(saved||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"),false);
+ themeBtn.onclick=()=>applyTheme(root.dataset.theme==="dark"?"light":"dark",true);
+ function updateOverall(){
+  const total=items.length,done=items.reduce((n,i)=>n+(i.done?1:0),0),pc=total?Math.round(done/total*100):0;
+  document.getElementById("overallBar").style.width=pc+"%";
+  document.getElementById("overallText").textContent=pc+"% · "+done+"/"+total;
+ }
+ const baseDraw=draw,baseRefresh=refreshChecks;
+ draw=function(){const r=baseDraw.apply(this,arguments);updateOverall();return r};
+ refreshChecks=function(){const r=baseRefresh.apply(this,arguments);updateOverall();return r};
+ const baseSelect=selectPage;
+ selectPage=async function(id){
+  const r=await baseSelect.apply(this,arguments);
+  try{localStorage.setItem("tracker-last-page",String(id))}catch{}
+  const m=$("main");m.classList.remove("page-enter");void m.offsetWidth;m.classList.add("page-enter");
+  return r;
+ };
+ function goNextOpen(){
+  if(annotationEdit)return;
+  const open=new Set(items.filter(i=>!i.done).map(i=>i.page_id)),order=pages.map(p=>p.id),start=Math.max(0,order.indexOf(cur));
+  for(let k=1;k<=order.length;k++){const id=order[(start+k)%order.length];if(open.has(id)){selectPage(id);return}}
+  toast("All points are checked 🎉");
+ }
+ document.getElementById("nextOpenBtn").onclick=goNextOpen;
+ document.addEventListener("keydown",e=>{
+  if(e.key.toLowerCase()!=="n"||e.ctrlKey||e.metaKey||e.altKey||annotationEdit||document.querySelector(".modal.show"))return;
+  if(e.target?.matches?.("input,textarea,select,[contenteditable=true]"))return;
+  e.preventDefault();goNextOpen();
+ });
+})();
+/* ---------- pins, page filters, text size, dashboard, eraser size, clear layer ---------- */
+const pinned=new Set();
+(function(){
+ const read=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}},write=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+ try{JSON.parse(read("tracker-pins","[]")).forEach(id=>pinned.add(String(id)))}catch{}
+ let pf="all";
+ const baseMatch=matchingPages;
+ matchingPages=q=>{
+  let L=baseMatch(q);
+  if(pf==="open")L=L.filter(p=>{const s=stat(p);return s.n>s.d});
+  else if(pf==="pinned")L=L.filter(p=>pinned.has(String(p.id)));
+  else if(pf==="comments")L=L.filter(p=>(pageCommentCounts?.get(p.id)||0)>0);
+  return pinned.size?[...L.filter(p=>pinned.has(String(p.id))),...L.filter(p=>!pinned.has(String(p.id)))]:L;
+ };
+ $("pageFilters").onclick=e=>{
+  const b=e.target.closest("[data-pf]");if(!b)return;
+  pf=b.dataset.pf;$("pageFilters").querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c===b));renderList();
+ };
+ $("plist").addEventListener("click",e=>{
+  const b=e.target.closest("[data-pin]");if(!b)return;
+  e.stopPropagation();const id=b.dataset.pin;
+  pinned.has(id)?pinned.delete(id):pinned.add(id);write("tracker-pins",JSON.stringify([...pinned]));renderList();
+ },true);
+ // text size
+ const sizes=[17,19,21];let si=Math.max(0,sizes.indexOf(Number(read("tracker-font",17))));
+ const applySize=()=>{document.body.style.fontSize=sizes[si]+"px"};applySize();
+ $("sizeBtn").onclick=()=>{si=(si+1)%sizes.length;write("tracker-font",sizes[si]);applySize()};
+ // dashboard
+ const dash=document.createElement("div");dash.className="modal";dash.id="dashM";dash.setAttribute("role","dialog");dash.setAttribute("aria-modal","true");dash.setAttribute("aria-label","Progress dashboard");
+ dash.innerHTML='<div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Progress dashboard</h3><button class="btn" id="dashClose" type="button" aria-label="Close">✕</button></div><div id="dashBody"></div></div>';
+ document.body.appendChild(dash);
+ const closeDash=()=>dash.classList.remove("show");
+ function openDash(){
+  const total=items.length,done=items.filter(i=>i.done).length,by=new Map();
+  items.forEach(i=>{if(i.done&&i.done_by){const k=String(i.done_by).toLowerCase();by.set(k,(by.get(k)||0)+1)}});
+  const max=Math.max(1,...by.values()),row=(l,w,r,tag,attr)=>'<'+tag+' class="dash-row" '+(attr||"")+'><span dir="auto">'+esc(l)+'</span><span class="dash-bar"><i style="width:'+w+'%"></i></span><span>'+r+'</span></'+tag+'>';
+  const open=pages.map(p=>({p,s:stat(p)})).filter(x=>x.s.n>x.s.d).sort((a,b)=>(b.s.n-b.s.d)-(a.s.n-a.s.d)).slice(0,12);
+  $("dashBody").innerHTML=row("Overall",total?done/total*100:0,done+"/"+total+" ("+(total?Math.round(done/total*100):0)+"%)","div")+
+   '<h4>By member (points checked)</h4>'+([...by.entries()].sort((a,b)=>b[1]-a[1]).map(([e,n])=>row(nm(e),n/max*100,n,"div")).join("")||'<div class="empty">No checks yet</div>')+
+   '<h4>Pages with the most open points</h4>'+(open.map(x=>row(x.p.label||"Untitled",x.s.pc,(x.s.n-x.s.d)+" open","button",'type="button" data-go="'+esc(x.p.id)+'"')).join("")||'<div class="empty">Everything is checked 🎉</div>');
+  dash.classList.add("show");$("dashClose").focus();
+ }
+ $("dashBtn").onclick=openDash;$("dashClose").onclick=closeDash;
+ dash.onclick=e=>{if(e.target===dash){closeDash();return}const g=e.target.closest("[data-go]");if(g){closeDash();selectPage(g.dataset.go)}};
+ dash.onkeydown=e=>{if(e.key==="Escape")closeDash()};
+ // eraser size + clear my layer
+ const setRadius=r=>{eraserRadius=Math.max(8,Math.min(40,r));$("eraserSize").value=eraserRadius};
+ $("eraserSize").oninput=e=>{eraserRadius=Number(e.target.value)};
+ document.addEventListener("keydown",e=>{
+  if(!annotationEdit||e.ctrlKey||e.metaKey||e.altKey||e.target?.matches?.("input[type=text],textarea"))return;
+  if(e.key==="[")setRadius(eraserRadius-4);else if(e.key==="]")setRadius(eraserRadius+4);
+ });
+ window.clearAnnotationLayer=function(){
+  const edit=annotationEdit;
+  if(!edit||edit.saving||edit.pointer!==null||!edit.strokes.length)return;
+  edit.history.push(cloneAnnotationStrokes(edit.strokes));edit.redo=[];edit.strokes=[];renderAnnotationEditor();
+ };
+ $("annotationClear").onclick=()=>clearAnnotationLayer();
+})();
 </script>
 </body>
 </html>
