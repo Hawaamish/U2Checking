@@ -18,10 +18,25 @@ and use the up and down arrow keys. The saved order is shared with everyone.
 
 To enable or upgrade shared page annotations, run
 [`supabase/tracker-annotations.sql`](supabase/tracker-annotations.sql) in the
-Supabase SQL editor. On an image page, choose **Annotate**, draw with a mouse,
-pen or touch, and save with **Save** or Ctrl+S (Cmd+S on Mac). Undo removes
-strokes made in the current editing session, using **Undo** or Ctrl+Z (Cmd+Z).
-Cancel discards unsaved strokes.
+Supabase SQL editor; this also adds a `color` column to `members`. On an image
+page, choose **Annotate**, draw with a mouse, pen or touch, and save with
+**Save** or Ctrl+S (Cmd+S on Mac). **Eraser** removes whole strokes from your
+own layer where you drag; it does not affect other members' layers. **Undo**
+reverses the latest drawing or erasing operation, using **Undo** or Ctrl+Z
+(Cmd+Z). Cancel discards unsaved changes.
+
+Every member draws in one fixed color assigned by an admin in **Members**
+(a palette of ten colors, such as blue or red), so each member's marks stay
+identifiable without choosing a pen color per stroke. All strokes use the
+same, smallest pen size; there is no stroke width or color picker in the
+annotation toolbar. Previously saved annotations are preserved: their
+original per-stroke colors and widths remain visible, and editing a layer
+does not replace that styling. New strokes use the assigned member color and
+smallest size. On a touch device, press and hold briefly before dragging to
+draw a straight line, rectangle or circle instead of a freehand stroke — the
+drag snaps to whichever of those shapes it best matches, like the shape tools
+in note-taking apps. A quick drag without holding still draws freehand as
+before.
 
 Annotations are compact vector data, loaded for the selected page and saved
 separately from the original image. Each member draws on their own layer while
@@ -34,10 +49,11 @@ the existing text-only backup.
 
 Use **Hide annotations** or **Show annotations** to change visibility on this
 device for the current session; all layers remain visible in the editor.
-**Manage annotations** deletes an entire layer for everyone. Members can
-delete their own layer; admins can delete any layer, including earlier
-unattributed annotations. A small empty revision record remains to prevent
-stale editors from restoring deleted strokes.
+**Manage annotations** deletes an entire layer for everyone, and lists each
+layer with its owner's assigned color. Members can delete their own layer;
+admins can delete any layer, including earlier unattributed annotations. A
+small empty revision record remains to prevent stale editors from restoring
+deleted strokes.
 The annotate, visibility and layer-management controls are also available
 when the page image is enlarged. In the enlarged view, drawing takes place
 directly on the image; use Save or Cancel to finish.

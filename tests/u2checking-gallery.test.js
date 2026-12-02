@@ -154,7 +154,8 @@ test("mobile back closes comments without discarding inline annotation drafts", 
   const context = vm.createContext({
     window: { matchMedia: () => ({ matches: true }), addEventListener: (_type, fn) => { handler = fn; } },
     uuid: () => "nav", history: { go: () => { restores++; } },
-    annotationEdit: { inline: true, saving: false, strokes: [1], startLength: 0 },
+    annotationEdit: { inline: true, saving: false, strokes: [1], startSnapshot: "[]" },
+    annotationChanged: edit => JSON.stringify(edit.strokes) !== edit.startSnapshot,
     annotationManager: null, commentSending: false, recStarting: false, pageSaving: false, rec: null,
     confirm: () => false, closeAnnotation: () => { discarded++; }, toast() {},
   });

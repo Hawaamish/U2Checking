@@ -1,6 +1,13 @@
 -- Run in the Supabase SQL editor for the Page Review Tracker project.
 begin;
 
+-- Each member draws in one fixed, admin-assignable color instead of picking a
+-- pen color per stroke, so a member's annotations are always identifiable.
+alter table public.members add column if not exists color text not null default 'blue';
+alter table public.members drop constraint if exists members_color_check;
+alter table public.members add constraint members_color_check
+  check (color in ('red','orange','amber','green','teal','blue','indigo','purple','pink','slate'));
+
 create table if not exists public.tracker_page_annotations (
   page_id text primary key,
   image_path text not null,
@@ -53,8 +60,10 @@ begin
      or octet_length(p_strokes::text) > 1048576 then
     raise exception 'Annotations must be an array smaller than 1 MB';
   end if;
+  -- New strokes omit style fields; retain optional legacy fields already
+  -- stored so editing an existing layer does not discard its original styling.
   for stroke in select value from jsonb_array_elements(p_strokes) loop
-    if jsonb_typeof(stroke) <> 'object' or coalesce(stroke->>'color', '') not in ('red', 'green', 'blue')
+    if jsonb_typeof(stroke) <> 'object'
        or coalesce(jsonb_typeof(stroke->'points'), '') <> 'array' then
       raise exception 'Invalid annotation stroke';
     end if;
