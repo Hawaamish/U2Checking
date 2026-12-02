@@ -342,7 +342,6 @@ button.dash-row:hover{background:var(--acc2)}
   <span id="refreshStatus" role="status" hidden></span>
   <button class="btn presence-btn" id="presenceBtn" aria-haspopup="dialog">Online members: connecting…</button>
   <button class="btn" id="notificationsBtn" aria-haspopup="dialog" aria-label="Notifications">🔔 Notifications <span class="notification-badge" id="notificationBadge" hidden>0</span></button>
-  <button class="btn" id="nextOpenBtn" title="Jump to the next page with unchecked points (N)">Next open <kbd>N</kbd></button>
   <button class="btn theme-btn" id="dashBtn" type="button" aria-label="Progress dashboard" title="Progress dashboard">📊</button>
   <button class="btn theme-btn" id="sizeBtn" type="button" aria-label="Change text size" title="Text size">Aa</button>
   <button class="btn theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button>
@@ -2986,7 +2985,6 @@ for(const [id,event] of [["main","onclick"],["main","onchange"],["main","onkeydo
   for(let k=1;k<=order.length;k++){const id=order[(start+k)%order.length];if(open.has(id)){selectPage(id);return}}
   toast("All points are checked 🎉");
  }
- document.getElementById("nextOpenBtn").onclick=goNextOpen;
  document.addEventListener("keydown",e=>{
   if(e.key.toLowerCase()!=="n"||e.ctrlKey||e.metaKey||e.altKey||annotationEdit||document.querySelector(".modal.show"))return;
   if(e.target?.matches?.("input,textarea,select,[contenteditable=true]"))return;
