@@ -462,6 +462,19 @@ mark.lv-h{background:#fff176;color:inherit;border-radius:3px}
 /* collapsed rail: badge with points left on each page */
 .rail-badge{display:none}
 body.rail .rail-badge{display:flex;align-items:center;justify-content:center;position:absolute;right:-5px;bottom:-4px;z-index:2;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--acc);color:#fff;font:700 11px/1 var(--ui);box-shadow:0 0 0 2px var(--card),0 2px 6px #0003;pointer-events:none;animation:badgePop .4s cubic-bezier(.2,1.6,.4,1)}
+/* keep the header on one line */
+@media (min-width:900px){
+ header{flex-wrap:nowrap;gap:8px;padding-inline:14px}
+ header h1{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(17px,1.6vw,24px)}
+ .proj-btn{flex:0 1 auto;min-width:0;max-width:clamp(110px,14vw,220px)}
+ .hdr-progress{flex:1 1 auto;min-width:0;margin:0 auto 0 4px}
+ .hdr-progress i{width:clamp(36px,7vw,160px)}
+ .hdr-progress span{white-space:nowrap}
+ .tools{flex-wrap:nowrap;flex:none;gap:6px;margin-left:auto}
+ .tools .btn{padding:7px 10px;white-space:nowrap}
+ .tools .theme-btn{width:36px;padding:6px}
+}
+@media (min-width:900px) and (max-width:1500px){#notificationsBtn .lbl{display:none}}
 </style>
 </head>
 <body>
@@ -485,7 +498,7 @@ body.rail .rail-badge{display:flex;align-items:center;justify-content:center;pos
   <span id="live">Connecting…</span>
   <span id="refreshStatus" role="status" hidden></span>
   <button class="btn presence-btn" id="presenceBtn" aria-haspopup="dialog">Online members: connecting…</button>
-  <button class="btn" id="notificationsBtn" aria-haspopup="dialog" aria-label="Notifications">🔔 Notifications <span class="notification-badge" id="notificationBadge" hidden>0</span></button>
+  <button class="btn" id="notificationsBtn" aria-haspopup="dialog" aria-label="Notifications">🔔 <span class="lbl">Notifications</span> <span class="notification-badge" id="notificationBadge" hidden>0</span></button>
   <button class="btn theme-btn" id="dockBtn" type="button" aria-pressed="false" aria-label="Dock comments beside the page" title="Dock comments beside the page">🗨</button>
   <button class="btn theme-btn" id="qsBtn" type="button" aria-label="Quick switcher" title="Quick switcher (Ctrl+K)">🔍</button>
   <button class="btn theme-btn" id="dashBtn" type="button" aria-label="Progress dashboard" title="Progress dashboard">📊</button>
