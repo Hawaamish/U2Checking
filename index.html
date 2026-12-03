@@ -459,6 +459,9 @@ mark.lv-h{background:#fff176;color:inherit;border-radius:3px}
 .it.done .ir .rich{text-decoration:line-through;color:var(--mute)}
 .ir textarea.has-fmt{color:transparent!important;caret-color:var(--ink)}
 .ir textarea.has-fmt:focus{background:transparent}
+/* collapsed rail: badge with points left on each page */
+.rail-badge{display:none}
+body.rail .rail-badge{display:flex;align-items:center;justify-content:center;position:absolute;right:-5px;bottom:-4px;z-index:2;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--acc);color:#fff;font:700 11px/1 var(--ui);box-shadow:0 0 0 2px var(--card),0 2px 6px #0003;pointer-events:none;animation:badgePop .4s cubic-bezier(.2,1.6,.4,1)}
 </style>
 </head>
 <body>
@@ -2153,7 +2156,7 @@ function renderList(){
  const L=matchingPages($("q").value);
  patchMarkup($("plist"),groupPages(L,p=>{const s=stat(p),count=pageCommentCounts?.get(p.id)||0;
   const label="Page comments for "+(p.label||"Untitled")+(pageCommentCounts?(count?" ("+count+" comment"+(count===1?"":"s")+")":" (no comments)"):(pageCommentCountsError?" (status unavailable)":" (loading)"));
-  return '<div class="pi'+(p.id===cur?" on":"")+'" style="--pc:'+s.pc+'" title="'+esc((p.label||"Untitled")+" — "+s.d+"/"+s.n+" done")+'" data-page-row="'+esc(p.id)+'"><button class="pi-select" data-id="'+esc(p.id)+'"'+(p.id===cur?' aria-current="page"':'')+'>'+
+  return '<div class="pi'+(p.id===cur?" on":"")+'" style="--pc:'+s.pc+'" title="'+esc((p.label||"Untitled")+" — "+s.d+"/"+s.n+" done")+'" data-page-row="'+esc(p.id)+'">'+railBadge(s)+'<button class="pi-select" data-id="'+esc(p.id)+'"'+(p.id===cur?' aria-current="page"':'')+'>'+
   '<span><span class="nm" dir="auto">'+esc(p.label||"Untitled")+'</span>'+pdots(p.id)+'<br><small>'+s.d+'/'+s.n+' done'+(s.n&&s.d===s.n?" ✓":"")+'</small><span class="bar"><i style="width:'+s.pc+'%"></i></span></span></button>'+
   '<button class="pin-btn'+(pinned.has(String(p.id))?" on":"")+'" data-pin="'+esc(p.id)+'" aria-pressed="'+pinned.has(String(p.id))+'" aria-label="Pin page" title="Pin page">'+(pinned.has(String(p.id))?"★":"☆")+'</button><button class="page-comment-btn'+(count?" has":"")+'" data-page-comments="'+esc(p.id)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+commentIcon+(count?' <span>'+count+'</span>':"")+'</button></div>'}).join("")||'<div class="empty">No pages yet</div>');
  if($("galleryM").classList.contains("show"))renderGallery();
@@ -3529,6 +3532,10 @@ document.addEventListener("keydown",e=>{
  if(!undo&&!redo)return;
  e.preventDefault();e.stopPropagation();undoRedoText(t,redo);
 },true);
+function railBadge(st){
+ const left=st.n-st.d;
+ return left>0?'<span class="rail-badge" role="img" aria-label="'+left+' points left" title="'+left+' points left">'+(left>99?"99+":left)+'</span>':"";
+}
 </script>
 </body>
 </html>
