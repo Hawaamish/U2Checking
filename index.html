@@ -5,9 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Page Review Tracker</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23017374'/%3E%3Cpath d='M6 8c4-1 7 0 10 2 3-2 6-3 10-2v15c-4-1-7 0-10 2-3-2-6-3-10-2z' fill='%23fff5dc'/%3E%3Cpath d='M16 10v15' stroke='%23017374' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://eixqwdctohiosypozrhd.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap"></noscript>
 <style>
 :root{box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --bg:#f3f9f7;--card:#fff;--ink:#183b39;--mute:#526b67;--line:#d3e4de;--acc:#017374;--acc2:#e2f2ed;--soft:#8dc8ba;--amber:#e5771e;--sun:#fdb617;--note:#fff5dc;--comment:#006966}
@@ -581,9 +584,47 @@ button.ib.mentioned::after,button.page-comment-btn.mentioned::after{content:attr
  #swipeBackHint{display:grid;place-content:center;position:fixed;left:8px;top:50%;z-index:40;width:44px;height:44px;margin-top:-22px;border-radius:50%;font:700 28px/1 sans-serif;color:var(--acc);background:var(--glass-s);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--glass-line);box-shadow:var(--glass-sh);opacity:0;pointer-events:none;transform:translateX(calc(-60px + var(--p,0)*70px)) scale(calc(.7 + var(--p,0)*.3));transition:opacity .12s}
  #swipeBackHint.on{opacity:1}
 }
+/* ---- smoothness & performance overrides ---- */
+#app{transition:opacity .22s ease}
+body.booting #app{opacity:0;pointer-events:none}
+/* blur on dozens of cards is the main scroll-lag cost: keep it only on the few fixed bars */
+.overall,.pi,.panel,.notification-item,[data-gallery-page],.chip,.it,.proj-btn,#swipeBackHint,.side-panel,.modal .box{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+header{-webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important;transform:translateZ(0)}
+#bottomNav{-webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;transform:translateZ(0)}
+body::before{transform:translateZ(0);contain:strict}
+/* no hover-shift jitter, cheaper transitions */
+.it:hover{transform:none}
+.it{transition:background-color .15s ease}
+.panel:hover{box-shadow:none}
+/* skip layout/paint for off-screen list rows (no textareas inside these) */
+[data-gallery-page]{content-visibility:auto;contain-intrinsic-size:auto 64px}
+.plist,#main,#commentThread,#galleryGrid{-webkit-overflow-scrolling:touch}
+/* images fade in instead of popping, and the main image reserves space */
+@keyframes imgfade{from{opacity:0}to{opacity:1}}
+img[data-p][src]{animation:imgfade .18s ease both}
+.shot:not([src]){min-height:220px;background:var(--acc2)}
+.gallery-preview img,.pi img{content-visibility:auto}
+/* gentler page-switch animation (was a full fade from 0) */
+@keyframes rise{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:none}}
+#main.page-enter .panel{animation:rise .2s ease-out}
+@media (prefers-reduced-motion:reduce){img[data-p][src],#main.page-enter .panel{animation:none}#app{transition:none}}
+@media print{body.booting #app{opacity:1}img[data-p][src]{animation:none}}
+/* selected / currently working page = orange */
+.pi.on,.gallery-card.on,[data-gallery-page].on{background:linear-gradient(135deg,rgba(229,119,30,.22),rgba(229,119,30,.08))!important;border-color:var(--amber)!important;box-shadow:0 0 0 2px rgba(229,119,30,.35)!important}
+.pi.on .nm,.pi.on .pi-select{color:var(--amber);font-weight:700}
+.pi.on .bar i{background:var(--amber)}
+body.rail .pi.on{box-shadow:0 0 0 3px rgba(229,119,30,.45)!important;background:conic-gradient(var(--amber) calc(var(--pc,0)*1%),var(--line) 0)!important}
+:root[data-theme=dark] .pi.on,:root[data-theme=dark] .gallery-card.on{background:linear-gradient(135deg,rgba(229,119,30,.32),rgba(229,119,30,.12))!important}
+:root[data-theme=dark] .pi.on .nm{color:#ffa45c}
+/* collapsed side bar: selected page highlighted orange */
+@media (min-width:801px){
+ body.rail .pi.on{background:conic-gradient(var(--amber) calc(var(--pc,0)*1%),var(--line) 0);box-shadow:0 0 0 3px color-mix(in srgb,var(--amber) 45%,transparent);border-color:var(--amber)}
+ body.rail .pi.on .pi-select{background:color-mix(in srgb,var(--amber) 16%,var(--card))}
+ body.rail .pi.on .nm{color:var(--amber);font-weight:700}
+}
 </style>
 </head>
-<body>
+<body class="booting">
 <div id="auth" style="display:none">
  <h1 style="margin-bottom:12px">📖 Page Review Tracker</h1>
  <div class="panel">
@@ -874,7 +915,7 @@ $("sidePanel").onkeydown=e=>{
 };
 
 /* ---------- auth ---------- */
-function showAuth(msg){$("app").style.display="none";$("auth").style.display="";$("aMsg").textContent=msg||""}
+function showAuth(msg){document.body.classList.remove("booting");$("app").style.display="none";$("auth").style.display="";$("aMsg").textContent=msg||""}
 $("aIn").onclick=async()=>{$("aMsg").textContent="Signing in…";const{error}=await sb.auth.signInWithPassword({email:$("aE").value.trim(),password:$("aP").value});if(error)$("aMsg").textContent=error.message};
 $("aUp").onclick=async()=>{const{data,error}=await sb.auth.signUp({email:$("aE").value.trim(),password:$("aP").value});
  if(error)$("aMsg").textContent=error.message;else if(!data.session)$("aMsg").textContent="Account created. Check your email to confirm, then sign in."};
@@ -891,6 +932,7 @@ async function enter(u){
  if(refreshView){cur=refreshView.page;filter=refreshView.filter;$("q").value=refreshView.search}
  $("adminActions").hidden=!isAdmin;$("auth").style.display="none";$("app").style.display="";
  loadNotifications();await loadAll();lastSync=Date.now();draw(true);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.remove("booting")));
  if(refreshView){
   if(mobile.matches&&refreshView.mobileDetail&&cur)showMobileDetail(cur);
   $("main").scrollTop=refreshView.mainScroll;$("plist").scrollTop=refreshView.listScroll;window.scrollTo(0,refreshView.windowScroll)
@@ -900,20 +942,27 @@ async function enter(u){
 }
 /* realtime connection that heals itself */
 const fallbackSyncInterval=30*60*1000,wakeSyncAfterHidden=5*60*1000,offlineSyncInterval=5*60*1000;
-let signedOut=false,reconnectT=null,reconnectTries=0,lastSync=Date.now(),hiddenAt=0;
+let signedOut=false,reconnectT=null,reconnectTries=0,lastSync=Date.now(),hiddenAt=0,droppedAt=0;
 function connectLive(){
  clearTimeout(reconnectT);reconnectT=null;
  if(signedOut||!me)return;
  if(chan){const old=chan;chan=null;Promise.resolve(sb.removeChannel(old)).catch(()=>{})}
- const channel=chan=sb.channel("tracker").on("postgres_changes",{event:"*",schema:"public"},receiveChange)
+ let live=sb.channel("tracker");
+ for(const table of ["pages","items","notes","members","tracker_refresh"])live=live.on("postgres_changes",{event:"*",schema:"public",table},receiveChange);
+ // only my own notifications are delivered (DELETE events cannot be filtered by Realtime)
+ live=live.on("postgres_changes",{event:"INSERT",schema:"public",table:"tracker_notifications",filter:"recipient=eq."+me},receiveChange)
+  .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tracker_notifications",filter:"recipient=eq."+me},receiveChange)
+  .on("postgres_changes",{event:"DELETE",schema:"public",table:"tracker_notifications"},receiveChange)
   .on("presence",{event:"sync"},renderPresence);
+ const channel=chan=live;
  channel.subscribe(s=>{
   if(channel!==chan)return;
   const ok=s==="SUBSCRIBED";
+  if(!ok&&!droppedAt)droppedAt=Date.now();
   $("live").textContent=ok?"● Live":"Reconnecting…";
   presenceEpoch++;presenceConnected=ok;presenceReady=false;presenceError=s==="CHANNEL_ERROR"||s==="TIMED_OUT";presenceRunning=false;presenceSent="";
   clearTimeout(presenceRetry);presenceRetry=null;renderPresence();
-  if(ok){reconnectTries=0;publishPresence();if(Date.now()-lastSync>20000)scheduleSync({table:"all"});checkRefreshRevision().catch(reportRefreshError)}
+  if(ok){reconnectTries=0;publishPresence();const gap=droppedAt?Date.now()-droppedAt:0;droppedAt=0;if(gap>3000||Date.now()-lastSync>fallbackSyncInterval)scheduleSync({table:"all"});checkRefreshRevision().catch(reportRefreshError)}
   else if(!reconnectT)reconnectT=setTimeout(connectLive,Math.min(15000,1000*2**reconnectTries++));
  });
 }
@@ -930,6 +979,7 @@ window.addEventListener("focus",wake);
 setInterval(()=>{if(me&&!signedOut&&!document.hidden&&Date.now()-lastSync>(presenceConnected?fallbackSyncInterval:offlineSyncInterval)){
  scheduleSync({table:"all"});checkRefreshRevision().catch(reportRefreshError)
 }},30000);
+setTimeout(()=>document.body.classList.remove("booting"),8000);
 sb.auth.getSession().then(({data})=>data.session?enter(data.session.user):showAuth());
 sb.auth.onAuthStateChange((ev,s)=>{if(ev==="SIGNED_IN"&&s&&!me)setTimeout(()=>enter(s.user),0)});
 
@@ -1056,7 +1106,7 @@ function applyRealtime(change){
    if(index===-1)items.push(next);else items[index]=next;
    items.sort((a,b)=>(a.sort_order==null?(b.sort_order==null?0:1):b.sort_order==null?-1:a.sort_order-b.sort_order)||String(a.id).localeCompare(String(b.id)));
   }
-  indexItems();draw();return true;
+  indexItems();drawSoon();return true;
  }
  if(table==="pages"){
   if(!hasFields(row,eventType==="DELETE"?["id"]:pageColumns.split(","))||row.id==null)return false;
@@ -1077,7 +1127,7 @@ function applyRealtime(change){
    if(index===-1)pages.push(row);else pages[index]=row;
    pages.sort(comparePages);if(!cur){cur=pages[0]?.id||null;queueSync("notes")}
   }
-  draw();return true;
+  drawSoon();return true;
  }
  if(table==="notes"){
   if(eventType==="DELETE"&&row&&row.id!=null)notificationPreviews.delete(String(row.id));
@@ -1099,7 +1149,7 @@ function applyRealtime(change){
    if(notesFor!==cur)queueSync("notes");
    else{notes.push(row);notes.sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)))}
   }
-  draw();return true;
+  drawSoon();return true;
  }
  if(table==="members"){
   if(!hasFields(row,eventType==="DELETE"?["email"]:memberColumns.split(","))||!row.email)return false;
@@ -1109,7 +1159,7 @@ function applyRealtime(change){
   if(eventType==="DELETE"){if(index!==-1)members.splice(index,1)}
   else if(index===-1)members.push(row);else members[index]=row;
   isAdmin=members.some(m=>m.email.toLowerCase()===me&&m.role==="admin");$("adminActions").hidden=!isAdmin;
-  draw();return true;
+  drawSoon();return true;
  }
  if(table==="tracker_notifications"){
   if(!hasFields(row,eventType==="DELETE"?["id"]:["id","note_id","page_id","item_id","recipient","sender","created_at","read_at","kind"])||row.id==null)return false;
@@ -1402,7 +1452,8 @@ async function openNotification(id){
 let mediaCacheKey="";
 const imageBlobCache=new Map(),imageObjectUrls=new Map(),thumbnailPending=new Map(),thumbnailUnavailable=new Set();
 let blobImageObserver=null,imageCacheDbPromise=null,imageCacheUser="",thumbnailWarningShown=false,thumbnailObserver=null,thumbnailFallbackInstalled=false;
-const imageCacheLimit=64*1024*1024;
+const imageCacheLimit=256*1024*1024;
+let imageCacheIndex=null;
 function restoreMediaUrls(userId){
  imageCacheUser=String(userId);
  mediaCacheKey="tracker-media-urls:"+userId;
@@ -1428,7 +1479,7 @@ function clearMediaUrls(){
  if(mediaCacheKey)try{sessionStorage.removeItem(mediaCacheKey)}catch(er){console.warn("Couldn’t clear cached media URLs:",er)}
  Object.keys(urlC).forEach(path=>delete urlC[path]);urlPending.clear();
  for(const objectUrl of imageObjectUrls.values())URL.revokeObjectURL(objectUrl);
- imageObjectUrls.clear();imageBlobCache.clear();imageCacheUser="";
+ imageObjectUrls.clear();imageBlobCache.clear();imageCacheUser="";imageCacheIndex=null;
  if(thumbnailObserver)thumbnailObserver.disconnect();thumbnailObserver=null;thumbnailFallbackInstalled=false;
  if(blobImageObserver)blobImageObserver.disconnect();blobImageObserver=null;
  thumbnailPending.clear();thumbnailUnavailable.clear();thumbnailWarningShown=false;
@@ -1456,7 +1507,7 @@ async function getCachedImage(path){
  });
 }
 async function forgetCachedImage(path){
- const id=imageCacheId(path);imageBlobCache.delete(id);
+ const id=imageCacheId(path);imageBlobCache.delete(id);if(imageCacheIndex)imageCacheIndex.delete(id);
  const objectUrl=imageObjectUrls.get(id);
  if(objectUrl){URL.revokeObjectURL(objectUrl);imageObjectUrls.delete(id)}
  const db=await openImageCache();if(!db)return;
@@ -1467,29 +1518,38 @@ async function forgetCachedImage(path){
   transaction.onerror=()=>reject(transaction.error||new Error("Couldn’t clear a damaged cached image"));
  });
 }
+async function loadImageCacheIndex(db){
+ if(imageCacheIndex)return imageCacheIndex;
+ const index=await new Promise((resolve,reject)=>{
+  const map=new Map(),request=db.transaction("images","readonly").objectStore("images").openCursor();
+  request.onsuccess=()=>{const cursor=request.result;if(!cursor){resolve(map);return}
+   const v=cursor.value||{};map.set(v.id,{size:v.size||v.blob?.size||0,lastUsed:v.lastUsed||0});cursor.continue()};
+  request.onerror=()=>reject(request.error||new Error("Couldn’t read the local image cache"));
+ });
+ return imageCacheIndex=index;
+}
 async function cacheImage(path,blob){
  if(!imageCacheUser||!path||!blob||!blob.size||blob.size>imageCacheLimit)return;
  const id=imageCacheId(path);imageBlobCache.set(id,blob);
  const db=await openImageCache();if(!db)return;
+ const index=await loadImageCacheIndex(db);
+ let total=0;for(const [key,value] of index)if(key!==id)total+=value.size;
+ const evict=[];
+ if(total+blob.size>imageCacheLimit){
+  for(const [key,value] of [...index].filter(([key])=>key!==id).sort((a,b)=>a[1].lastUsed-b[1].lastUsed)){
+   if(total+blob.size<=imageCacheLimit)break;
+   evict.push(key);total-=value.size;
+  }
+ }
  await new Promise((resolve,reject)=>{
   const transaction=db.transaction("images","readwrite"),store=transaction.objectStore("images");
-  const request=store.getAll();
-  request.onsuccess=()=>{
-   const entries=request.result||[],existing=entries.find(entry=>entry.id===id);
-   let total=entries.reduce((sum,entry)=>sum+(entry.size||entry.blob?.size||0),0)-(existing?.size||existing?.blob?.size||0);
-   entries.filter(entry=>entry.id!==id).sort((a,b)=>(a.lastUsed||0)-(b.lastUsed||0)).some(entry=>{
-    if(total+blob.size<=imageCacheLimit)return true;
-    store.delete(entry.id);total-=entry.size||entry.blob?.size||0;
-    imageBlobCache.delete(entry.id);
-    const objectUrl=imageObjectUrls.get(entry.id);
-    if(objectUrl){URL.revokeObjectURL(objectUrl);imageObjectUrls.delete(entry.id)}
-    return false;
-   });
-   store.put({id,blob,size:blob.size,lastUsed:Date.now()});
+  evict.forEach(key=>store.delete(key));
+  store.put({id,blob,size:blob.size,lastUsed:Date.now()});
+  transaction.oncomplete=()=>{
+   evict.forEach(key=>{index.delete(key);imageBlobCache.delete(key);const objectUrl=imageObjectUrls.get(key);if(objectUrl){URL.revokeObjectURL(objectUrl);imageObjectUrls.delete(key)}});
+   index.set(id,{size:blob.size,lastUsed:Date.now()});resolve();
   };
-  request.onerror=()=>reject(request.error||new Error("Couldn’t update the local image cache"));
-  transaction.oncomplete=resolve;
-  transaction.onerror=()=>reject(transaction.error||new Error("Couldn’t update the local image cache"));
+  transaction.onerror=()=>{imageCacheIndex=null;reject(transaction.error||new Error("Couldn’t update the local image cache"))};
  });
 }
 async function optionalCachedImage(path){
@@ -1803,6 +1863,11 @@ async function addItems(pid,arr){
  if(error)throw error;
  if(!data)throw new Error("Couldn’t read the added points");
  for(const row of data)if(!ids.has(String(row.id)))scheduleSync({table:"items",eventType:"INSERT",new:row});
+ // show the new point right away instead of waiting for the realtime echo
+ ++itemsVersion;
+ for(const row of data){const index=items.findIndex(i=>sameId(i.id,row.id));if(index===-1)items.push(row);else items[index]=row}
+ items.sort((a,b)=>(a.sort_order==null?(b.sort_order==null?0:1):b.sort_order==null?-1:a.sort_order-b.sort_order)||String(a.id).localeCompare(String(b.id)));
+ indexItems();draw(true);
 }
 
 /* ---------- page annotations ---------- */
@@ -2273,7 +2338,9 @@ function patchMarkup(element,markup){
  const anchor=anchors.find(a=>a.node.isConnected);
  if(anchor&&scroller)scroller.scrollTop+=anchor.node.getBoundingClientRect().top-anchor.rect.top;
 }
-function busy(){const a=document.activeElement;return itemDrag||reorderSaving||rec||[...document.querySelectorAll("audio")].some(x=>!x.paused)||(a&&$("main").contains(a)&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&a.type!=="checkbox")))}
+let drawRaf=0;
+function drawSoon(){if(drawRaf)return;drawRaf=requestAnimationFrame(()=>{drawRaf=0;draw()})}
+function busy(){const a=document.activeElement;return itemDrag||reorderSaving||rec||[...document.querySelectorAll("audio")].some(x=>!x.paused)||(a&&a.id!=="newIt"&&$("main").contains(a)&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&a.type!=="checkbox")))}
 function draw(force){publishPresence();renderPresence();if(!force&&busy()){dirty=true;refreshChecks();return}dirty=false;renderList();renderMain();if(commentItem)renderCommentThread();hydrate();ensurePageAnnotations()}
 document.addEventListener("focusout",()=>setTimeout(()=>{if(dirty&&!busy())draw()},250));
 document.addEventListener("pause",()=>setTimeout(()=>{if(dirty&&!busy())draw()},250),true);
@@ -3296,7 +3363,7 @@ $("refreshMembers").onclick=async()=>{
  }catch(er){toast("Couldn’t request refresh: "+er.message)}
  finally{refreshSending=false;$("refreshMembers").disabled=false}
 };
-for(const event of ["pointerdown","keydown","input","scroll"])window.addEventListener(event,()=>{refreshActivity=Date.now()},true);
+for(const event of ["pointerdown","keydown","input","scroll"])window.addEventListener(event,()=>{refreshActivity=Date.now()},{capture:true,passive:true});
 for(const [id,event] of [["main","onclick"],["main","onchange"],["main","onkeydown"],["commentThread","onclick"],["commentSend","onclick"],
  ["mOk","onclick"],["impF","onchange"],["exp","onclick"],["memL","onclick"],["memAdd","onclick"],["notificationList","onclick"]]){
  const element=$(id),handler=element[event];
