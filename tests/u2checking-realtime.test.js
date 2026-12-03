@@ -7,7 +7,7 @@ const vm = require("node:vm");
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const sync = html.slice(html.indexOf("async function trackedLoad("), html.indexOf("async function allRows("));
 const connection = html.slice(html.indexOf("const fallbackSyncInterval="), html.indexOf("sb.auth.getSession()"));
-const item = (id, fields = {}) => ({ id, page_id: "page", text: "Point", sort_order: 1, done: false, done_by: null, done_at: null, ...fields });
+const item = (id, fields = {}) => ({ id, page_id: "page", text: "Point", sort_order: 1, done: false, done_by: null, done_at: null, created_by: null, ...fields });
 const note = (id, fields = {}) => ({ id, page_id: "page", item_id: null, body: "Hi", author: "a@example.com",
   created_at: "2026-01-01", reply_to: null, voice_path: null, attachments: [], ...fields });
 const page = id => ({ id, label: id, image_path: null, sort_order: 1 });
@@ -23,7 +23,7 @@ function tracker() {
     notifications: [], notificationsReady: true,
     pageCommentCounts: new Map(), pageCommentIds: new Map(),
     pageColumns: "id,label,image_path,sort_order",
-    itemColumns: "id,page_id,text,sort_order,done,done_by,done_at",
+    itemColumns: "id,page_id,text,sort_order,done,done_by,done_at,created_by",
     noteColumns: "id,page_id,item_id,body,author,created_at,reply_to,voice_path,attachments",
     memberColumns: "email,name,role",
     pagesVersion: 0, itemsVersion: 0, notesVersion: 0, pageCommentCountsVersion: 0,

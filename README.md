@@ -16,6 +16,12 @@ To enable shared checklist reordering, run
 SQL editor. With the **All** filter selected, drag a point's grip or focus it
 and use the up and down arrow keys. The saved order is shared with everyone.
 
+To show who added each checklist point, run
+[`supabase/tracker-item-authorship.sql`](supabase/tracker-item-authorship.sql)
+in the Supabase SQL editor. New points get a subtle tint in their creator's
+assigned member color, and hovering over the reorder grip shows the creator's
+name. Existing points remain neutral because their creator is unknown.
+
 To enable or upgrade shared page annotations, run
 [`supabase/tracker-annotations.sql`](supabase/tracker-annotations.sql) in the
 Supabase SQL editor; this also adds a `color` column to `members`. On an image

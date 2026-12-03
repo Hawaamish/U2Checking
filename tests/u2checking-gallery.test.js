@@ -94,9 +94,10 @@ test("page image fills the viewport without hiding checklist controls", async ()
   };
   const renderContext = vm.createContext({
     $: () => rendered, patchMarkup, P: () => ({ id: pageId, label: "Page", image_path: "page.webp" }),
-    its: () => [{ id: "item", text: "Point", done: false }], stat: () => ({ d: 0, n: 1, pc: 0 }),
+    its: () => [{ id: "item", text: "Point", done: false, created_by: "member@example.com" }], stat: () => ({ d: 0, n: 1, pc: 0 }),
     commentCounts: () => new Map(), filter: "all", pendingChecks: new Map(),
     commentIcon: "<svg></svg>", commentLabel: () => "Open comments", checkStatus: () => "",
+    nm: () => "Member Name", memberColor: () => "#2166d1",
     esc: String, grow() {}, annotationMarkup: () => "", annotationsVisible: true, annotationEdit: null,
   });
   vm.runInContext(section("const pageIcons=", "function commentCounts()"), renderContext);
@@ -112,6 +113,8 @@ test("page image fills the viewport without hiding checklist controls", async ()
   renderContext.renderMain();
   assert.match(rendered.innerHTML, /class="image-toggle" id="shotToggle"[^>]*aria-expanded="false"/);
   assert.match(rendered.innerHTML, /<input type="checkbox" data-c=/);
+  assert.match(rendered.innerHTML, /class="it authored" style="--owner-color:#2166d1" data-item-row="item"/);
+  assert.match(rendered.innerHTML, /title="Drag to reorder; added by Member Name; use arrow keys to move"/);
   assert.match(rendered.innerHTML, /class="ib[^"]*" data-th=/);
   assert.match(rendered.innerHTML, /<div class="split" data-page="page">[\s\S]*class="image-toggle"[\s\S]*type="checkbox"[\s\S]*data-th=/);
   assert.match(rendered.innerHTML, /class="btn image-view-close" id="imageViewClose"/);

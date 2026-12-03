@@ -149,6 +149,7 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .chip{border:1px solid var(--line);background:transparent;border-radius:99px;padding:2px 12px;font-size:14px}
 .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .it{border-bottom:1px dashed var(--line);padding:6px 0;border-radius:10px;transition:background-color .18s ease,box-shadow .18s ease,opacity .18s ease}
+.it.authored{background:transparent;border:1px solid color-mix(in srgb,var(--owner-color) 38%,var(--line));padding-inline-start:6px}
 .it.reordering{background:var(--acc2);box-shadow:0 6px 18px #01737425;opacity:.75}
 .drag-handle{flex:none;width:32px;height:38px;margin-top:1px;padding:0;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--mute);font:20px/1 sans-serif;cursor:grab;touch-action:none;transition:background-color .18s ease,color .18s ease,border-color .18s ease}
 .drag-handle:hover,.drag-handle:focus-visible{background:var(--acc2);border-color:var(--soft);color:var(--acc)}
@@ -157,6 +158,10 @@ input[type=search],input[type=text],input[type=email],input[type=password],texta
 .reorder-hint{margin:0 0 6px;color:var(--mute);font:12px/1.5 sans-serif}
 .ir{display:flex;gap:8px;align-items:flex-start}
 .ir input[type=checkbox]{width:26px;height:26px;margin:6px 0 0;accent-color:var(--acc);flex:none;cursor:pointer}
+.it.authored .ir input[type=checkbox]{appearance:none;display:grid;place-content:center;border:2px solid var(--owner-color);border-radius:6px;background:var(--card);accent-color:var(--owner-color)}
+.it.authored .ir input[type=checkbox]::before{content:"";width:11px;height:7px;border:solid #fff;border-width:0 0 2px 2px;transform:rotate(-45deg) scale(0);transition:transform .12s ease}
+.it.authored .ir input[type=checkbox]:checked{background:var(--owner-color)}
+.it.authored .ir input[type=checkbox]:checked::before{transform:rotate(-45deg) scale(1)}
 .ir input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .ir input[type=checkbox]:disabled{cursor:wait}
 .ir textarea{border-color:transparent;background:transparent;resize:none;overflow:hidden;padding:3px 6px}
@@ -770,7 +775,7 @@ const pendingChecks=new Map();
 const itemsByPage=new Map(),itemsById=new Map(),pageStats=new Map();
 const urlC={},urlPending=new Map();
 const pageColumns="id,label,image_path,sort_order,project_id";
-const itemColumns="id,page_id,text,sort_order,done,done_by,done_at";
+const itemColumns="id,page_id,text,sort_order,done,done_by,done_at,created_by";
 const noteColumns="id,page_id,item_id,body,author,created_at,reply_to,voice_path,attachments";
 const memberColumns="email,name,role,color";
 const $=id=>document.getElementById(id);
@@ -1794,7 +1799,7 @@ async function uploadPageImage(pageId,image){
 }
 async function addItems(pid,arr){
  let o=Date.now();if(!arr.length)return;
- const{result:{data,error},ids}=await trackReturning("items",sb.from("items").insert(arr.map(t=>({page_id:pid,text:t,sort_order:o++}))).select(itemColumns));
+ const{result:{data,error},ids}=await trackReturning("items",sb.from("items").insert(arr.map(t=>({page_id:pid,text:t,sort_order:o++,created_by:me}))).select(itemColumns));
  if(error)throw error;
  if(!data)throw new Error("Couldn’t read the added points");
  for(const row of data)if(!ids.has(String(row.id)))scheduleSync({table:"items",eventType:"INSERT",new:row});
@@ -2437,8 +2442,8 @@ function renderMain(){
  '<div class="tools">'+(p.image_path?'<button class="btn icon-btn" id="bAnnotate" type="button" aria-label="Annotate" data-tooltip="Annotate">'+pageIcon("annotate")+'</button><button class="btn icon-btn" type="button" data-annotation-visibility aria-label="'+(annotationsVisible?"Hide":"Show")+' annotations" data-tooltip="'+(annotationsVisible?"Hide":"Show")+' annotations">'+pageIcon(annotationsVisible?"hide":"show")+'</button><button class="btn icon-btn" id="bManageAnnotations" type="button" aria-label="Manage annotations" data-tooltip="Manage annotations">'+pageIcon("layers")+'</button>':'')+'<button class="btn icon-btn" id="bShare" type="button" aria-label="Share" data-tooltip="Share">'+pageIcon("share")+'</button><button class="btn icon-btn" id="bPrint" type="button" aria-label="Print" data-tooltip="Print">'+pageIcon("print")+'</button><button class="btn icon-btn" id="bEdit" type="button" aria-label="Edit page" data-tooltip="Edit page">'+pageIcon("edit")+'</button><button class="btn icon-btn danger" id="bDel" type="button" aria-label="Delete page" data-tooltip="Delete page">'+pageIcon("delete")+'</button></div></div>'+
  '<div class="split'+(imageExpanded?" image-expanded":"")+(editing?" annotating":"")+'" data-page="'+esc(p.id)+'">'+(p.image_path?'<div><button class="image-toggle" id="shotToggle" type="button" aria-expanded="'+imageExpanded+'" aria-label="'+(editing?"Page image drawing area":imageExpanded?"Close enlarged image view":"Enlarge page image")+'"><img class="shot" data-p="'+esc(p.image_path)+'" alt=""><svg id="zoomAnnotationCanvas" class="annotation-overlay'+(editing?" annotation-drawing":"")+'" viewBox="0 0 10000 10000" preserveAspectRatio="none" '+(editing?'aria-label="Drawing area"':'aria-hidden="true"')+'>'+(editing?annotationEdit.otherMarkup+strokeMarkup(annotationEdit.strokes,annotationEdit.color):annotationMarkup(p))+'</svg></button></div>':'<div class="empty">No image</div>')+
  '<div><div class="chips">'+["all","open","done"].map(f=>'<button class="chip'+(filter===f?" on":"")+'" data-f="'+f+'">'+f[0].toUpperCase()+f.slice(1)+'</button>').join("")+'</div><p class="reorder-hint">'+(filter==="all"?"Drag the grip to reorder, or use the up and down arrow keys.":"Show all points to reorder them.")+'</p><div data-item-list>'+
- (list.map(({it,i})=>{const c=counts.get(it.id)||0;
-  return '<div class="it'+(it.done?" done":"")+'" data-item-row="'+esc(it.id)+'"><div class="ir"><button class="drag-handle" type="button" data-drag="'+esc(it.id)+'" aria-label="Reorder point '+(i+1)+'" title="Drag to reorder; use arrow keys to move"'+(filter!=="all"||A.length<2||reorderSaving?" disabled":"")+'>⠿</button><span class="n">'+(i+1)+'</span><input type="checkbox" data-c="'+it.id+'" aria-label="Mark point '+(i+1)+' as checked"'+(it.done?" checked":"")+(pendingChecks.has(it.id)?" disabled":"")+'><textarea rows="1" dir="auto"'+(hasFmt(it.text)?' class="has-fmt"':'')+' data-t="'+it.id+'">'+esc(it.text)+'</textarea>'+(hasFmt(it.text)?'<div class="rich" dir="auto" aria-hidden="true">'+fmtLive(esc(it.text))+"\u200b"+'</div>':'')+
+ (list.map(({it,i})=>{const c=counts.get(it.id)||0,owner=it.created_by?nm(it.created_by):"";
+  return '<div class="it'+(it.done?" done":"")+(owner?" authored":"")+'"'+(owner?' style="--owner-color:'+memberColor(it.created_by)+'"':'')+' data-item-row="'+esc(it.id)+'"><div class="ir"><button class="drag-handle" type="button" data-drag="'+esc(it.id)+'" aria-label="Reorder point '+(i+1)+(owner?" added by "+esc(owner):"")+'" title="'+(owner?"Drag to reorder; added by "+esc(owner)+"; use arrow keys to move":"Drag to reorder; use arrow keys to move")+'"'+(filter!=="all"||A.length<2||reorderSaving?" disabled":"")+'>⠿</button><span class="n">'+(i+1)+'</span><input type="checkbox" data-c="'+it.id+'" aria-label="Mark point '+(i+1)+' as checked"'+(it.done?" checked":"")+(pendingChecks.has(it.id)?" disabled":"")+'><textarea rows="1" dir="auto"'+(hasFmt(it.text)?' class="has-fmt"':'')+' data-t="'+it.id+'">'+esc(it.text)+'</textarea>'+(hasFmt(it.text)?'<div class="rich" dir="auto" aria-hidden="true">'+fmtLive(esc(it.text))+"\u200b"+'</div>':'')+
   '<button class="ib'+(c?" has":"")+mClass(it.id)+'" data-th="'+it.id+'" data-count="'+c+'"'+mAttr(it.id)+' title="Open comments" aria-label="'+commentLabel(i+1,c)+mText(it.id)+'">'+commentIcon+(c?" "+c:"")+'</button><button class="ib" data-x="'+it.id+'" title="Remove">×</button></div>'+
   '<div class="by">'+esc(checkStatus(it))+'</div></div>'}).join("")||'<div class="empty">Nothing here</div>')+
  '</div><div class="add"><input type="text" id="newIt" dir="auto" placeholder="New point"><button class="btn" id="newBtn">Add</button></div></div>'+(p.image_path?'<div class="annotation-view-tools" role="group" aria-label="Annotation tools">'+zoomTools+'</div>':'')+'<button class="btn image-view-close" id="imageViewClose" type="button" aria-label="Close enlarged image and checklist">✕</button></div></div>');
