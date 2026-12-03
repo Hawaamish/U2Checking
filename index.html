@@ -485,6 +485,11 @@ body #commentM.show.closing{animation:fadeOut .2s ease forwards;pointer-events:n
 body #commentM.show.closing .box{animation:fallOut .2s ease forwards}
 body.dock #commentM.show.closing .box{animation:slideOut .22s ease forwards}
 @media (prefers-reduced-motion:reduce){body #commentM.show.closing,body #commentM.show.closing .box{animation:none}}
+/* ---- unread @mention marker: recolours the comment icon + tiny pill, no layout space ---- */
+button.ib.mentioned,button.page-comment-btn.mentioned{position:relative;background:var(--amber);border-color:var(--amber);color:#fff}
+button.ib.mentioned::after,button.page-comment-btn.mentioned::after{content:attr(data-mn);position:absolute;top:-8px;right:-6px;z-index:2;padding:1px 6px;border-radius:9px;background:#c2410c;color:#fff;border:1.5px solid var(--card);font:700 9px/1.4 sans-serif;white-space:nowrap;pointer-events:none;animation:mnPulse 1.6s ease-out 3}
+@keyframes mnPulse{0%{box-shadow:0 0 0 0 #e5771e99}100%{box-shadow:0 0 0 7px #e5771e00}}
+@media (prefers-reduced-motion:reduce){button.ib.mentioned::after,button.page-comment-btn.mentioned::after{animation:none}}
 </style>
 </head>
 <body>
@@ -2181,7 +2186,7 @@ function renderList(){
   const label="Page comments for "+(p.label||"Untitled")+(pageCommentCounts?(count?" ("+count+" comment"+(count===1?"":"s")+")":" (no comments)"):(pageCommentCountsError?" (status unavailable)":" (loading)"));
   return '<div class="pi'+(p.id===cur?" on":"")+'" style="--pc:'+s.pc+'" title="'+esc((p.label||"Untitled")+" — "+s.d+"/"+s.n+" done")+'" data-page-row="'+esc(p.id)+'">'+railBadge(s)+'<button class="pi-select" data-id="'+esc(p.id)+'"'+(p.id===cur?' aria-current="page"':'')+'>'+
   '<span><span class="nm" dir="auto">'+esc(p.label||"Untitled")+'</span>'+pdots(p.id)+'<br><small>'+s.d+'/'+s.n+' done'+(s.n&&s.d===s.n?" ✓":"")+'</small><span class="bar"><i style="width:'+s.pc+'%"></i></span></span></button>'+
-  '<button class="pin-btn'+(pinned.has(String(p.id))?" on":"")+'" data-pin="'+esc(p.id)+'" aria-pressed="'+pinned.has(String(p.id))+'" aria-label="Pin page" title="Pin page">'+(pinned.has(String(p.id))?"★":"☆")+'</button><button class="page-comment-btn'+(count?" has":"")+'" data-page-comments="'+esc(p.id)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+commentIcon+(count?' <span>'+count+'</span>':"")+'</button></div>'}).join("")||'<div class="empty">No pages yet</div>');
+  '<button class="pin-btn'+(pinned.has(String(p.id))?" on":"")+'" data-pin="'+esc(p.id)+'" aria-pressed="'+pinned.has(String(p.id))+'" aria-label="Pin page" title="Pin page">'+(pinned.has(String(p.id))?"★":"☆")+'</button><button class="page-comment-btn'+(count?" has":"")+mClass(pageThreadKey(p.id))+'" data-page-comments="'+esc(p.id)+'"'+mAttr(pageThreadKey(p.id))+' aria-label="'+esc(label+mText(pageThreadKey(p.id)))+'" title="'+esc(label)+'">'+commentIcon+(count?' <span>'+count+'</span>':"")+'</button></div>'}).join("")||'<div class="empty">No pages yet</div>');
  if($("galleryM").classList.contains("show"))renderGallery();
 }
 function renderGallery(){
@@ -2208,6 +2213,21 @@ const pageIcons={
  delete:'<path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7M14 10v7"/>'
 };
 function pageIcon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+pageIcons[name]+'</svg>'}
+const unreadMentions=key=>notifications.filter(n=>!n.read_at&&(n.item_id==null?pageThreadKey(String(n.page_id)):String(n.item_id))===String(key));
+const pageMentions=pid=>notifications.filter(n=>!n.read_at&&n.item_id==null&&String(n.page_id)===String(pid));
+const mType=key=>{const l=String(key).startsWith("page:")?pageMentions(String(key).slice(5)):unreadMentions(key);return l.length?(l.some(n=>n.kind!=="reply")?"mention":"reply"):""};
+const mClass=key=>mType(key)?" mentioned":"";
+const mAttr=key=>{const t=mType(key);return t?' data-mn="'+(t==="reply"?"Reply":"@ You")+'"':""};
+const mText=key=>{const t=mType(key);return t?(t==="reply"?", new reply to you":", you are mentioned"):""};
+function setMark(b,key){
+ const t=mType(key);b.classList.toggle("mentioned",!!t);
+ if(t)b.dataset.mn=t==="reply"?"Reply":"@ You";else delete b.dataset.mn;
+ b.setAttribute("aria-label",(b.getAttribute("aria-label")||"").replace(/, (you are mentioned|new reply to you)$/,"")+mText(key));
+}
+function syncMentionMarks(){
+ document.querySelectorAll("#main [data-th]").forEach(b=>setMark(b,b.dataset.th));
+ document.querySelectorAll("#plist [data-page-comments]").forEach(b=>setMark(b,pageThreadKey(b.dataset.pageComments)));
+}
 function commentCounts(){const counts=new Map();notes.forEach(n=>counts.set(n.item_id,(counts.get(n.item_id)||0)+1));return counts}
 const pageThreadKey=pid=>"page:"+pid;
 const threadItemId=id=>id.startsWith("page:")?null:id;
@@ -2226,7 +2246,7 @@ function refreshChecks(){
    button.setAttribute("aria-label",commentLabel(row.querySelector(".n").textContent,count));
   }
  });
- hydrate();
+ syncMentionMarks();hydrate();
 }
 function pd(id){return pend[id]||(pend[id]={text:"",files:[],voices:[]})}
 function renderMentionText(text){
@@ -2290,7 +2310,7 @@ function renderMain(){
  '<div><div class="chips">'+["all","open","done"].map(f=>'<button class="chip'+(filter===f?" on":"")+'" data-f="'+f+'">'+f[0].toUpperCase()+f.slice(1)+'</button>').join("")+'</div><p class="reorder-hint">'+(filter==="all"?"Drag the grip to reorder, or use the up and down arrow keys.":"Show all points to reorder them.")+'</p><div data-item-list>'+
  (list.map(({it,i})=>{const c=counts.get(it.id)||0;
   return '<div class="it'+(it.done?" done":"")+'" data-item-row="'+esc(it.id)+'"><div class="ir"><button class="drag-handle" type="button" data-drag="'+esc(it.id)+'" aria-label="Reorder point '+(i+1)+'" title="Drag to reorder; use arrow keys to move"'+(filter!=="all"||A.length<2||reorderSaving?" disabled":"")+'>⠿</button><span class="n">'+(i+1)+'</span><input type="checkbox" data-c="'+it.id+'" aria-label="Mark point '+(i+1)+' as checked"'+(it.done?" checked":"")+(pendingChecks.has(it.id)?" disabled":"")+'><textarea rows="1" dir="auto"'+(hasFmt(it.text)?' class="has-fmt"':'')+' data-t="'+it.id+'">'+esc(it.text)+'</textarea>'+(hasFmt(it.text)?'<div class="rich" dir="auto" aria-hidden="true">'+fmtLive(esc(it.text))+"\u200b"+'</div>':'')+
-  '<button class="ib'+(c?" has":"")+'" data-th="'+it.id+'" data-count="'+c+'" title="Open comments" aria-label="'+commentLabel(i+1,c)+'">'+commentIcon+(c?" "+c:"")+'</button><button class="ib" data-x="'+it.id+'" title="Remove">×</button></div>'+
+  '<button class="ib'+(c?" has":"")+mClass(it.id)+'" data-th="'+it.id+'" data-count="'+c+'"'+mAttr(it.id)+' title="Open comments" aria-label="'+commentLabel(i+1,c)+mText(it.id)+'">'+commentIcon+(c?" "+c:"")+'</button><button class="ib" data-x="'+it.id+'" title="Remove">×</button></div>'+
   '<div class="by">'+esc(checkStatus(it))+'</div></div>'}).join("")||'<div class="empty">Nothing here</div>')+
  '</div><div class="add"><input type="text" id="newIt" dir="auto" placeholder="New point"><button class="btn" id="newBtn">Add</button></div></div>'+(p.image_path?'<div class="annotation-view-tools" role="group" aria-label="Annotation tools">'+zoomTools+'</div>':'')+'<button class="btn image-view-close" id="imageViewClose" type="button" aria-label="Close enlarged image and checklist">✕</button></div></div>');
  const fields=[...m.querySelectorAll("textarea[data-t]")];
@@ -3336,6 +3356,39 @@ function groupPages(L,fn){return L.map(fn)}
    tag.textContent="📄 "+(activeProjects().length>1?(projects.find(x=>x.id===page.project_id)?.name||"")+" · ":"")+"Page "+(page.label||"Untitled")+(n?" · Point "+n:" · Page discussion");
    tag.hidden=false;tag.classList.remove("page-tag");void tag.offsetWidth;tag.classList.add("page-tag");
   }else tag.hidden=true;
+  return r;
+ };
+})();
+/* ---------- unread @mention marker: clears when the thread is opened ---------- */
+(function(){
+ const reading=new Set();
+ async function readThread(key){
+  const list=unreadMentions(key).filter(n=>!reading.has(String(n.id)));if(!list.length)return;
+  list.forEach(n=>reading.add(String(n.id)));
+  const now=new Date().toISOString();
+  try{
+   const{error}=await sb.from("tracker_notifications").update({read_at:now}).in("id",list.map(n=>n.id)).eq("recipient",me);
+   if(error)throw error;
+   ++notificationsVersion;list.forEach(n=>{const c=notifications.find(x=>sameId(x.id,n.id));if(c)c.read_at=now});renderNotifications();
+  }catch(er){console.error("Couldn’t mark mention read:",er)}
+  finally{list.forEach(n=>reading.delete(String(n.id)))}
+ }
+ const baseRN=renderNotifications;
+ renderNotifications=function(){
+  const r=baseRN.apply(this,arguments);syncMentionMarks();
+  if(commentItem!==null&&$("commentM").classList.contains("show"))readThread(commentItem);
+  return r;
+ };
+ const baseOC=openComments;
+ openComments=function(id){
+  const ids=new Set(unreadMentions(id).map(n=>String(n.note_id)));
+  const r=baseOC.apply(this,arguments);
+  if(commentItem===id&&ids.size){
+   const hit=[...$("commentThread").querySelectorAll("[data-note]")].filter(el=>ids.has(el.dataset.note));
+   hit.forEach(el=>el.classList.add("notification-target"));
+   if(hit[0])hit[0].scrollIntoView({block:"nearest"});
+   readThread(id);
+  }
   return r;
  };
 })();

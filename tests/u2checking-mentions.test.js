@@ -279,6 +279,67 @@ test("reply controls appear for other members' comments, whether tagged or not",
   assert.match(thread.innerHTML, /data-reply="1" aria-label="Reply to alice@example\.com" title="Reply to this message \(swipe right on mobile\)" disabled/);
 });
 
+test("unread mention markers stay on the matching point or page discussion", () => {
+  const context = vm.createContext({
+    notifications: [
+      { id: 1, page_id: "p1", item_id: null, kind: "mention", read_at: null },
+      { id: 2, page_id: "p1", item_id: "i1", kind: "mention", read_at: null },
+      { id: 3, page_id: "p2", item_id: null, kind: "mention", read_at: null },
+    ],
+  });
+  vm.runInContext(section("const unreadMentions=", "function commentCounts("), context);
+
+  assert.equal(context.mClass("page:p1"), " mentioned");
+  assert.equal(context.mAttr("page:p1"), ' data-mn="@ You"');
+  assert.equal(context.mClass("page:p2"), " mentioned");
+  assert.equal(context.unreadMentions("i1").length, 1);
+  assert.equal(context.unreadMentions("page:p1").length, 1);
+  assert.equal(context.unreadMentions("page:p2").length, 0);
+
+  context.notifications[0].read_at = "2026-01-02T00:00:00Z";
+  assert.equal(context.mClass("page:p1"), "");
+  assert.equal(context.mAttr("page:p1"), "");
+});
+
+test("opening a mentioned comment clears its marker and highlights that message", async () => {
+  const updated = [], highlighted = [];
+  const target = {
+    dataset: { note: "note-1" },
+    classList: { add: name => highlighted.push(name) },
+    scrollIntoView() {},
+  };
+  const elements = {
+    commentM: { classList: { contains: () => true } },
+    commentThread: { querySelectorAll: () => [target] },
+  };
+  const context = vm.createContext({
+    notifications: [{ id: "notification-1", note_id: "note-1", page_id: "p1", item_id: "i1", kind: "mention", read_at: null }],
+    notificationsVersion: 0, me: "member@example.com", commentItem: null,
+    $: id => elements[id], document: { querySelectorAll: () => [] },
+    syncMentionMarks() {}, sameId: (a, b) => String(a) === String(b),
+    renderNotifications() {}, openComments(id) { this.commentItem = id; return "opened"; },
+    sb: { from: () => ({ update: value => {
+      updated.push(value);
+      return { in: (_column, ids) => ({ eq: async () => {
+        assert.equal(Array.from(ids).join(","), "notification-1");
+        return { error: null };
+      } }) };
+    } }) },
+    console: { error() {} },
+  });
+  vm.runInContext(section("const unreadMentions=", "function commentCounts("), context);
+  vm.runInContext(section("/* ---------- unread @mention marker:", "/* ---------- close notifications by clicking outside */"), context);
+
+  assert.equal(context.openComments("i1"), "opened");
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(updated.length, 1);
+  assert.ok(updated[0].read_at);
+  assert.ok(context.notifications[0].read_at);
+  assert.deepEqual(highlighted, ["notification-target"]);
+  assert.equal(context.mType("i1"), "");
+});
+
 test("sending a reply links it to the original and refuses unavailable targets", async () => {
   const sent = [], messages = [], elements = { commentSend: {}, commentText: { value: "" }, commentThread: { scrollHeight: 300 } };
   const draft = { text: "Thanks", files: [], voices: [], replyTo: "original" };

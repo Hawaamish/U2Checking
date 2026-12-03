@@ -61,6 +61,9 @@ but a silently stalled connection can delay updates until the fallback runs.
 If a tagged comment arrives but its notification event does not, the recipient
 checks for that comment's notification directly. A missing notification for an
 explicit mention is reported so an admin can check the database setup.
+An unread mention also marks the matching comment icon without changing the
+layout. Opening that comment clears the marker and highlights the mentioned
+message in the thread.
 
 Live changes preserve the reader's position and unsaved checklist text where
 possible. If two members edit the same point, the latest saved text wins;
