@@ -475,6 +475,16 @@ body.rail .rail-badge{display:flex;align-items:center;justify-content:center;pos
  .tools .theme-btn{width:36px;padding:6px}
 }
 @media (min-width:900px) and (max-width:1500px){#notificationsBtn .lbl{display:none}}
+.mention-all{--c:#d97706}
+.mention-option small{color:var(--mute);font-weight:500}
+/* comment chat: animated close */
+@keyframes slideOut{to{transform:translateX(36px);opacity:0}}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes fallOut{to{transform:translateY(10px) scale(.97);opacity:0}}
+body #commentM.show.closing{animation:fadeOut .2s ease forwards;pointer-events:none}
+body #commentM.show.closing .box{animation:fallOut .2s ease forwards}
+body.dock #commentM.show.closing .box{animation:slideOut .22s ease forwards}
+@media (prefers-reduced-motion:reduce){body #commentM.show.closing,body #commentM.show.closing .box{animation:none}}
 </style>
 </head>
 <body>
@@ -2220,14 +2230,15 @@ function refreshChecks(){
 }
 function pd(id){return pend[id]||(pend[id]={text:"",files:[],voices:[]})}
 function renderMentionText(text){
+ text=String(text).replace(/\u2060[\s\S]*$/,"");
  let html="",offset=0;
  for(const match of text.matchAll(/@\[(\S+?)\]/g)){
-  html+=esc(text.slice(offset,match.index));
+  html+=allChip(esc(text.slice(offset,match.index)));
   const member=members.find(m=>m.email.toLowerCase()===match[1].toLowerCase());
   html+=member?'<span class="mention" style="--c:'+esc(memberColor(member.email))+'">@'+esc(nm(member.email))+'</span>':esc(match[0]);
   offset=match.index+match[0].length;
  }
- return fmtHtml(html+esc(text.slice(offset)));
+ return fmtHtml(html+allChip(esc(text.slice(offset))));
 }
 function renderCommentThread(scrollToLatest=false){
  const L=notes.filter(n=>n.item_id===threadItemId(commentItem)),thread=$("commentThread");
@@ -2581,10 +2592,10 @@ function renderMentionOptions(query){
  if(!notificationsReady){$("mentionOptions").innerHTML='<span class="notification-hint">Notifications are unavailable. Try again before tagging.</span>';$("commentText").removeAttribute("aria-activedescendant");return}
  const available=members.filter(m=>m.email&&m.email.toLowerCase()!==me&&!/[\]\s]/.test(m.email)&&
   ((m.name||"").toLowerCase().includes(query)||m.email.toLowerCase().includes(query)));
- $("mentionOptions").innerHTML=available.map((m,i)=>'<button type="button" class="mention-option" role="option" id="mentionOption'+i+'" aria-selected="'+(i===0)+'" tabindex="-1" data-mention="'+esc(m.email)+'">'+
-  '<b>'+esc(nm(m.email))+'</b></button>').join("")||
+ $("mentionOptions").innerHTML=withAll(available,query).map((m,i)=>'<button type="button" class="mention-option" role="option" id="mentionOption'+i+'" aria-selected="'+(i===0)+'" tabindex="-1" data-mention="'+esc(m.email)+'">'+
+  '<b>'+esc(m.isAll?"all":nm(m.email))+'</b>'+(m.isAll?'<small> · notify everyone</small>':"")+'</button>').join("")||
   '<span class="notification-hint">No matching members.</span>';
- if(available.length)$("commentText").setAttribute("aria-activedescendant","mentionOption0");
+ if(withAll(available,query).length)$("commentText").setAttribute("aria-activedescendant","mentionOption0");
  else $("commentText").removeAttribute("aria-activedescendant");
 }
 function positionMentionPicker(){
@@ -2645,10 +2656,10 @@ $("mentionOptions").onclick=e=>{
     start!==mentionRange.end||end!==mentionRange.end){hideMentionPicker();text.focus();toast("Mention changed. Type @ again to select a member.");return}
  start=mentionRange.start;end=mentionRange.end;
  const next=text.value.charAt(end),space=next&&/[\s.,!?;:)\]}]/.test(next)?"":" ";
- const draft=pd(commentItem),name="@"+nm(button.dataset.mention);
+ const draft=pd(commentItem),name=button.dataset.mention==="all"?"@all":"@"+nm(button.dataset.mention);
  text.setRangeText(name+space,start,end,"end");
  saveCommentText(draft,text.value,start,text.selectionStart);
- draft.mentions.push({start,end:start+name.length,email:button.dataset.mention});
+ if(button.dataset.mention!=="all")draft.mentions.push({start,end:start+name.length,email:button.dataset.mention});
  draft.mentions.sort((a,b)=>a.start-b.start);
  saveCommentText(draft,text.value,text.selectionStart,text.selectionStart);
  hideMentionPicker();text.focus();
@@ -2757,7 +2768,7 @@ $("commentThread").onclick=async e=>{
 $("commentSend").onclick=async()=>{
  if(commentSending||recStarting)return;
  if(rec){if(recFor===commentItem&&(rec.state==="recording"||rec.state==="paused"))rec.stop();return}
- const id=commentItem,pid=commentPage,d=pd(id),text=d.text.trim(),uploaded=[];let saved=false;
+ const id=commentItem,pid=commentPage,d=pd(id),text=expandAll(d.text.trim()),uploaded=[];let saved=false;
  if(d.editId&&!text){toast("Can't save an empty message");return}
  if(!d.editId&&!text&&!d.files.length&&!d.voices.length){toast("Write something or attach a file first");return}
  if(/@\[(\S+?)\]/.test(text)&&!notificationsReady){toast("Notifications are unavailable. Try again before sending a mention.");return}
@@ -3549,6 +3560,41 @@ function railBadge(st){
  const left=st.n-st.d;
  return left>0?'<span class="rail-badge" role="img" aria-label="'+left+' points left" title="'+left+' points left">'+(left>99?"99+":left)+'</span>':"";
 }
+/* ---------- @all: tag every member ---------- */
+const withAll=(list,q)=>("all".startsWith(q)||"everyone".startsWith(q))?[{email:"all",isAll:true},...list]:list;
+const allChip=h=>h.replace(/(^|[\s(>])@all\b/gi,'$1<span class="mention mention-all">@all</span>');
+// "@all" in a message adds a hidden tag for every other member (after an invisible marker), so each one is notified.
+function expandAll(t){
+ if(!/(^|[\s(])@all\b/i.test(t)||t.includes("\u2060"))return t;
+ const have=new Set([...t.matchAll(/@\[(\S+?)\]/g)].map(m=>m[1].toLowerCase()));
+ const tags=members.filter(m=>m.email&&m.email.toLowerCase()!==me&&!/[\]\s]/.test(m.email)&&!have.has(m.email.toLowerCase())).map(m=>"@["+m.email+"]");
+ return tags.length?t+"\u2060"+tags.join("")+"\u2060":t;
+}
+
+/* ---------- click outside the comment chat to collapse it (animated) ---------- */
+(function(){
+ const modal=$("commentM");
+ const baseDismiss=dismissComments,baseOpen=openComments;
+ dismissComments=function(){
+  const wasOpen=modal.classList.contains("show");
+  const r=baseDismiss.apply(this,arguments);
+  if(wasOpen&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+   modal.classList.add("show","closing");
+   setTimeout(()=>{if(modal.classList.contains("closing"))modal.classList.remove("show","closing")},230);
+  }
+  return r;
+ };
+ openComments=function(){modal.classList.remove("closing");return baseOpen.apply(this,arguments)};
+ const outside=t=>modal.classList.contains("show")&&!modal.classList.contains("closing")&&t instanceof Element&&
+  !t.closest("#commentM .box,#mentionPicker,#projMenu")&&!(t.closest(".modal.show")&&t.closest(".modal.show")!==modal);
+ let downOutside=false,openBefore=null;
+ document.addEventListener("pointerdown",e=>{downOutside=outside(e.target);openBefore=commentItem},true);
+ document.addEventListener("click",e=>{
+  if(!downOutside||!outside(e.target)||openBefore===null)return;
+  downOutside=false;
+  setTimeout(()=>{if(commentItem!==null&&commentItem===openBefore&&!rec)closeComments()},0);
+ },true);
+})();
 </script>
 </body>
 </html>
