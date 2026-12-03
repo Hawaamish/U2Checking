@@ -497,6 +497,85 @@ button.ib.mentioned,button.page-comment-btn.mentioned{position:relative;backgrou
 button.ib.mentioned::after,button.page-comment-btn.mentioned::after{content:attr(data-mn);position:absolute;top:-8px;right:-6px;z-index:2;padding:1px 6px;border-radius:9px;background:#c2410c;color:#fff;border:1.5px solid var(--card);font:700 9px/1.4 sans-serif;white-space:nowrap;pointer-events:none;animation:mnPulse 1.6s ease-out 3}
 @keyframes mnPulse{0%{box-shadow:0 0 0 0 #e5771e99}100%{box-shadow:0 0 0 7px #e5771e00}}
 @media (prefers-reduced-motion:reduce){button.ib.mentioned::after,button.page-comment-btn.mentioned::after{animation:none}}
+/* =====================================================================
+   MOBILE-ONLY "glass" layer (phones, <=800px). Desktop is untouched.
+   Floating glass top bar + bottom nav, frosted cards, soft gradient
+   backdrop, floating add button. Original fonts and teal colours kept.
+   ===================================================================== */
+#bottomNav,#fab,#sideTools{display:none}
+@media (max-width:800px){
+ :root{--glass:rgba(255,255,255,.66);--glass-s:rgba(255,255,255,.82);--glass-line:rgba(255,255,255,.75);--glass-sh:0 8px 28px rgba(1,115,116,.14),0 1px 0 rgba(255,255,255,.8) inset}
+ :root[data-theme=dark]{--glass:rgba(24,40,39,.62);--glass-s:rgba(24,40,39,.82);--glass-line:rgba(255,255,255,.10);--glass-sh:0 10px 30px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.06) inset}
+ body{background:var(--bg);padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+ :root:not([data-theme=dark]) body{background:#fff}
+ /* soft colour glow behind the glass */
+ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(60% 40% at 0% 0%,rgba(141,200,186,.38),transparent 70%),radial-gradient(55% 35% at 100% 18%,rgba(253,182,23,.16),transparent 70%),radial-gradient(70% 45% at 50% 100%,rgba(1,115,116,.16),transparent 70%)}
+ :root[data-theme=dark] body::before{background:radial-gradient(60% 40% at 0% 0%,rgba(63,184,168,.22),transparent 70%),radial-gradient(70% 45% at 50% 100%,rgba(1,115,116,.28),transparent 70%)}
+
+ /* floating glass top bar */
+ header{position:sticky;top:calc(8px + env(safe-area-inset-top,0px));margin:8px 10px 0;padding:10px 14px;border:1px solid var(--glass-line);border-radius:22px;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:var(--glass-sh);flex-wrap:wrap;row-gap:8px}
+ header h1{font-size:18px}
+ header .tools{display:none}
+ #live,#refreshStatus{display:none}
+ .hdr-progress{order:3;flex:1 1 100%;margin:0}
+ .hdr-progress i{flex:1;width:auto}
+ .proj-btn{max-width:48vw;border-radius:99px;background:var(--glass-s)}
+ .app{padding:14px 12px 6px;gap:14px}
+
+ /* frosted cards */
+ .overall,.pi,.panel,.notification-item,[data-gallery-page]{background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);border:1px solid var(--glass-line);border-radius:20px;box-shadow:var(--glass-sh)}
+ .pi.on{background:linear-gradient(135deg,rgba(1,115,116,.14),var(--glass));border-color:rgba(1,115,116,.45)}
+ .overall{padding:14px 16px}
+ .panel{padding:16px}
+ .it{border:0;background:var(--glass);border-radius:16px;padding:8px 6px;margin-bottom:8px;box-shadow:0 1px 0 var(--glass-line) inset}
+ input[type=search],input[type=text],input[type=email],input[type=password],textarea,select{background:var(--glass-s);border-radius:16px;border-color:var(--glass-line)}
+ #q{border-radius:99px;padding:11px 16px;box-shadow:var(--glass-sh)}
+ .chip{background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-color:var(--glass-line);padding:5px 16px}
+ .chip.on{background:var(--acc);border-color:var(--acc)}
+ .btn{border-radius:99px;background:var(--glass-s);border-color:var(--glass-line)}
+ .btn.pri{background:var(--acc);border-color:var(--acc)}
+ .page-comment-btn,.ib{border-radius:99px}
+ .side-panel{background:var(--glass-s);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border-radius:26px 0 0 26px;border:1px solid var(--glass-line)}
+
+ /* floating glass bottom navigation */
+ #bottomNav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9;padding:6px;border:1px solid var(--glass-line);border-radius:30px;background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);box-shadow:var(--glass-sh),0 12px 34px rgba(0,0,0,.10)}
+ #bottomNav button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;padding:6px 0 5px;min-height:54px;color:var(--mute);font:700 11px/1 sans-serif;border-radius:24px;transition:background .2s,color .2s}
+ #bottomNav .ic{font-size:19px;line-height:1.3}
+ #bottomNav button.on{color:var(--acc);background:linear-gradient(180deg,rgba(1,115,116,.16),rgba(1,115,116,.08))}
+ #bottomNav button:active{background:rgba(1,115,116,.14)}
+ #bottomNav .dot{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;padding:0 5px;border-radius:99px;background:var(--sun);color:var(--ink);font:700 11px/18px sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+
+ /* floating add button */
+ #addBtn{display:none}
+ #fab{display:inline-flex;align-items:center;gap:8px;position:fixed;right:16px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:9;min-height:54px;padding:0 22px;border:1px solid rgba(255,255,255,.35);border-radius:20px;background:linear-gradient(135deg,var(--acc),#0a9a8f);color:#fff;font:700 15px/1 sans-serif;box-shadow:0 10px 26px rgba(1,115,116,.38),0 1px 0 rgba(255,255,255,.35) inset}
+ #fab:active{transform:scale(.96)}
+ body.mobile-detail #fab{display:none}
+ #toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+
+ /* clearer edges on white + safe minimum height for point text */
+ :root{--edge:rgba(1,115,116,.20)}
+ .it{background:rgba(1,115,116,.045);box-shadow:0 0 0 1px var(--edge)}
+ .ir textarea{min-height:44px}
+ .ir textarea:focus{background:var(--glass-s)}
+ input[type=search],input[type=text],input[type=email],input[type=password],select,.add input{border-color:var(--edge)}
+ .btn,.chip,.ib,.page-comment-btn,.icon-btn{border-color:var(--edge)}
+ .overall,.pi,.panel{box-shadow:0 0 0 1px var(--edge),var(--glass-sh)}
+ .pi.on{box-shadow:0 0 0 1px rgba(1,115,116,.45),var(--glass-sh)}
+ .ib.has,.page-comment-btn.has{border-color:var(--comment)}
+ button.ib.mentioned,button.page-comment-btn.mentioned{border-color:var(--amber)}
+
+ /* menu quick tools (phones only) */
+ #sideTools{display:block}
+ #sideTools .side-action{display:flex;width:100%;justify-content:flex-start;margin:7px 0;padding:11px 14px}
+}
+@media print{#bottomNav,#fab{display:none!important}}
+/* swipe-back hint (phones only) */
+#swipeBackHint{display:none}
+@media (max-width:800px){
+ #swipeBackHint{display:grid;place-content:center;position:fixed;left:8px;top:50%;z-index:40;width:44px;height:44px;margin-top:-22px;border-radius:50%;font:700 28px/1 sans-serif;color:var(--acc);background:var(--glass-s);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--glass-line);box-shadow:var(--glass-sh);opacity:0;pointer-events:none;transform:translateX(calc(-60px + var(--p,0)*70px)) scale(calc(.7 + var(--p,0)*.3));transition:opacity .12s}
+ #swipeBackHint.on{opacity:1}
+}
 </style>
 </head>
 <body>
@@ -731,6 +810,10 @@ function comparePages(a,b){
 /* ---------- mobile navigation ---------- */
 const mobile=window.matchMedia("(max-width:800px)"),navToken=uuid(),mobileLayers=[];
 let mobileDepth=0;
+function keepMobileRoot(){
+ if(!mobile.matches)return;
+ history.pushState({...history.state,trackerNav:{token:navToken,depth:0}},"");
+}
 function pushMobileLayer(key,close,open){
  if(!mobile.matches)return;
  mobileLayers.length=mobileDepth;mobileLayers.push({key,close,open});mobileDepth++;
@@ -741,8 +824,10 @@ function closeMobileLayer(key,close){
 }
 window.addEventListener("popstate",e=>{
  const state=e.state&&e.state.trackerNav,target=state&&state.token===navToken?state.depth:0;
- const leavingInlinePage=annotationEdit?.inline&&mobileLayers.slice(target,mobileDepth).some(layer=>layer.key==="detail");
- if(target<mobileDepth&&annotationEdit&&(!annotationEdit.inline||leavingInlinePage)){
+ const closingLayers=mobileLayers.slice(target,mobileDepth);
+ const closingAnnotation=closingLayers.some(layer=>layer.key==="annotation");
+ const leavingInlinePage=annotationEdit?.inline&&closingLayers.some(layer=>layer.key==="detail");
+ if(target<mobileDepth&&annotationEdit&&(closingAnnotation||leavingInlinePage)){
   if(annotationEdit.saving||(annotationChanged(annotationEdit)&&!confirm("Discard unsaved annotations?"))){
    history.go(mobileDepth-target);return;
   }
@@ -754,7 +839,9 @@ window.addEventListener("popstate",e=>{
  if(target<mobileDepth&&rec)rec.stop();
  while(mobileDepth>target){mobileLayers[mobileDepth-1].close();mobileDepth--}
  while(mobileDepth<target&&mobileLayers[mobileDepth]){mobileLayers[mobileDepth].open();mobileDepth++}
+ if(!mobileDepth)keepMobileRoot();
 });
+keepMobileRoot();
 function showMobileDetail(id){
  if(!mobile.matches)return;
  const show=()=>{cur=id;document.body.classList.add("mobile-detail");window.scrollTo(0,0);publishPresence()};
@@ -3215,7 +3302,7 @@ for(const [id,event] of [["main","onclick"],["main","onchange"],["main","onkeydo
  const root=document.documentElement,themeBtn=document.getElementById("themeBtn");
  let saved=null;try{saved=localStorage.getItem("tracker-theme")}catch{}
  const applyTheme=(t,persist)=>{root.dataset.theme=t;themeBtn.textContent=t==="dark"?"☀️":"🌙";if(persist)try{localStorage.setItem("tracker-theme",t)}catch{}};
- applyTheme(saved||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"),false);
+ applyTheme(saved||(matchMedia("(max-width:800px)").matches?"light":(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light")),false);
  themeBtn.onclick=()=>applyTheme(root.dataset.theme==="dark"?"light":"dark",true);
  function updateOverall(){
   const sc=scopedItems(),total=sc.length,done=sc.reduce((n,i)=>n+(i.done?1:0),0),pc=total?Math.round(done/total*100):0;
@@ -3693,6 +3780,105 @@ function expandAll(t){
   downOutside=false;
   setTimeout(()=>{if(commentItem!==null&&commentItem===openBefore&&!rec)closeComments()},0);
  },true);
+})();
+/* ---------- phone glass UI: bottom nav, floating add button, menu quick tools ---------- */
+(function(){
+ const $=id=>document.getElementById(id),fire=id=>{const b=$(id);if(b)b.click()};
+ const panel=$("sidePanel");if(!panel)return;
+ // menu quick tools: forward to the real controls (nothing is moved, desktop DOM unchanged)
+ const tools=document.createElement("div");tools.id="sideTools";
+ tools.innerHTML='<div class="side-section">Quick tools</div>'+
+  [["presenceBtn","👥 Online members"],["dashBtn","📊 Progress dashboard"],["sizeBtn","Aa Text size"],["themeBtn","🌓 Light / dark mode"]]
+  .map(([id,label])=>'<button class="btn side-action" type="button" data-fwd="'+id+'">'+label+'</button>').join("");
+ panel.querySelector(".side-head").after(tools);
+ tools.addEventListener("click",e=>{const b=e.target.closest("[data-fwd]");if(!b)return;
+  const close=$("sideClose");if(close)close.click();setTimeout(()=>fire(b.dataset.fwd),260)});
+ // floating add button
+ const fab=document.createElement("button");fab.id="fab";fab.type="button";fab.innerHTML='<span aria-hidden="true">＋</span> Add page';
+ fab.onclick=()=>fire("addBtn");document.body.appendChild(fab);
+ // glass bottom navigation
+ const nav=document.createElement("nav");nav.id="bottomNav";nav.setAttribute("aria-label","Main navigation");
+ nav.innerHTML=
+  '<button type="button" data-go="pages" class="on"><span class="ic" aria-hidden="true">🗂</span>Pages</button>'+
+  '<button type="button" data-go="gallery"><span class="ic" aria-hidden="true">▦</span>Gallery</button>'+
+  '<button type="button" data-go="search"><span class="ic" aria-hidden="true">🔍</span>Search</button>'+
+  '<button type="button" data-go="alerts"><span class="ic" aria-hidden="true">🔔</span>Alerts<span class="dot" id="navDot" hidden></span></button>'+
+  '<button type="button" data-go="menu"><span class="ic" aria-hidden="true">☰</span>Menu</button>';
+ document.body.appendChild(nav);
+ nav.addEventListener("click",e=>{
+  const b=e.target.closest("[data-go]");if(!b)return;
+  switch(b.dataset.go){
+   case"pages":if(document.body.classList.contains("mobile-detail"))fire("mobileBack");else window.scrollTo({top:0,behavior:"smooth"});break;
+   case"gallery":fire("galleryBtn");break;
+   case"search":fire("qsBtn");break;
+   case"alerts":fire("notificationsBtn");break;
+   case"menu":fire("sideToggle");break;
+  }
+ });
+ const badge=$("notificationBadge"),dot=$("navDot");
+ const sync=()=>{dot.hidden=badge.hidden;dot.textContent=badge.textContent};
+ new MutationObserver(sync).observe(badge,{attributes:true,childList:true,characterData:true,subtree:true});sync();
+})();
+
+/* ---------- Android back gesture: every screen / popup is a history layer ---------- */
+(function(){
+ const $=id=>document.getElementById(id);
+ // Screens already handled by the app: detail, comments, gallery, notifications, presence, members, page-modal, annotation-manager.
+ // Added here: annotation editor, side menu, dashboard, quick switcher, project manager, project picker, expanded page image.
+ const extras=[
+  {key:"side",    isOpen:()=>$("sidePanel").classList.contains("open"),            close:()=>setSideOpen(false),                   open:()=>setSideOpen(true)},
+  {key:"annotation",isOpen:()=>!!annotationEdit,                                   close:()=>closeAnnotation(),                    open:()=>{}},
+  {key:"dash",    isOpen:()=>!!$("dashM")?.classList.contains("show"),             close:()=>$("dashM")?.classList.remove("show"), open:()=>$("dashBtn")?.click()},
+  {key:"qs",      isOpen:()=>!!$("qsM")?.classList.contains("show"),               close:()=>$("qsM")?.classList.remove("show"),   open:()=>$("qsBtn")?.click()},
+  {key:"projmgr", isOpen:()=>!!$("projM")?.classList.contains("show"),             close:()=>$("projM")?.classList.remove("show"), open:()=>{}},
+  {key:"projmenu",isOpen:()=>!!$("projMenu")&&!$("projMenu").hidden,               close:()=>{const m=$("projMenu");if(m&&!m.hidden)$("projBtn").click()}, open:()=>{}},
+  {key:"image",   isOpen:()=>!!$("main")?.querySelector(".split.image-expanded"),  close:()=>$("imageViewClose")?.click(),         open:()=>$("shotToggle")?.click()}
+ ];
+ const state={};extras.forEach(x=>state[x.key]={layer:null});
+ let queued=false;
+ function reconcile(){
+  queued=false;if(!mobile.matches)return;
+  for(const x of extras){
+   const st=state[x.key],open=!!x.isOpen();
+   if(open&&!st.layer){
+    const annotationInline=x.key==="annotation"&&!!annotationEdit?.inline;
+    pushMobileLayer(x.key,()=>{st.layer=null;x.close()},()=>{if(x.key==="annotation"){const page=P();if(page)openAnnotation(page,annotationInline)}else x.open()});
+    st.layer=mobileLayers[mobileDepth-1];
+   }else if(!open&&st.layer){
+    const layer=st.layer;st.layer=null;
+    if(mobileDepth&&mobileLayers[mobileDepth-1]===layer){layer.close=()=>{};history.back()}   // closed with the on-screen button: pop its entry
+    else layer.ghost=true;                                                                    // something else opened meanwhile: skip it on the next back
+   }
+  }
+ }
+ const queue=()=>{if(queued)return;queued=true;queueMicrotask(reconcile)};
+ new MutationObserver(queue).observe(document.body,{attributes:true,subtree:true,childList:true,attributeFilter:["class","hidden"]});
+ // after any back, silently step over layers that were already closed on screen
+ window.addEventListener("popstate",()=>{
+  if(!mobile.matches)return;
+  const top=mobileDepth?mobileLayers[mobileDepth-1]:null;
+  if(top&&top.ghost)setTimeout(()=>history.back(),0);
+ });
+
+ // Edge swipe fallback (browsers without a system back gesture): swipe right from the left edge
+ const hint=document.createElement("div");hint.id="swipeBackHint";hint.setAttribute("aria-hidden","true");hint.textContent="‹";document.body.appendChild(hint);
+ let sx=0,sy=0,tracking=false,pull=0;
+ const EDGE=22,GO=72;
+ addEventListener("touchstart",e=>{
+  if(!mobile.matches||e.touches.length!==1||!mobileDepth){tracking=false;return}
+  const t=e.touches[0];tracking=t.clientX<=EDGE;sx=t.clientX;sy=t.clientY;pull=0;
+ },{passive:true});
+ addEventListener("touchmove",e=>{
+  if(!tracking)return;const t=e.touches[0],dx=t.clientX-sx,dy=Math.abs(t.clientY-sy);
+  if(dy>Math.max(40,dx)){tracking=false;hint.classList.remove("on");return}
+  pull=Math.max(0,Math.min(dx,GO+30));
+  hint.style.setProperty("--p",String(Math.min(1,pull/GO)));hint.classList.toggle("on",pull>8);
+ },{passive:true});
+ const end=()=>{
+  if(!tracking)return;tracking=false;hint.classList.remove("on");
+  if(pull>=GO&&mobileDepth)history.back();pull=0;
+ };
+ addEventListener("touchend",end,{passive:true});addEventListener("touchcancel",end,{passive:true});
 })();
 </script>
 </body>

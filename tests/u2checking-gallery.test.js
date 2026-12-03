@@ -153,7 +153,7 @@ test("mobile back closes comments without discarding inline annotation drafts", 
   let handler, closed = 0, discarded = 0, restores = 0;
   const context = vm.createContext({
     window: { matchMedia: () => ({ matches: true }), addEventListener: (_type, fn) => { handler = fn; } },
-    uuid: () => "nav", history: { go: () => { restores++; } },
+    uuid: () => "nav", history: { state: null, pushState() {}, go: () => { restores++; } },
     annotationEdit: { inline: true, saving: false, strokes: [1], startSnapshot: "[]" },
     annotationChanged: edit => JSON.stringify(edit.strokes) !== edit.startSnapshot,
     annotationManager: null, commentSending: false, recStarting: false, pageSaving: false, rec: null,
@@ -168,6 +168,24 @@ test("mobile back closes comments without discarding inline annotation drafts", 
   handler({ state: { trackerNav: { token: "nav", depth: 0 } } });
   assert.equal(restores, 1);
   assert.equal(discarded, 0);
+});
+
+test("mobile back keeps the root page in history instead of leaving the app", () => {
+  let handler;
+  const states = [];
+  const context = vm.createContext({
+    window: { matchMedia: () => ({ matches: true }), addEventListener: (_type, fn) => { handler = fn; } },
+    uuid: () => "nav",
+    history: { state: null, pushState: state => states.push(state) },
+  });
+  vm.runInContext(section("const mobile=window.matchMedia", "function showMobileDetail("), context);
+  assert.equal(states.length, 1);
+  assert.equal(states[0].trackerNav.token, "nav");
+  assert.equal(states[0].trackerNav.depth, 0);
+  handler({ state: { trackerNav: { token: "nav", depth: 0 } } });
+  assert.equal(states.length, 2);
+  assert.equal(states[1].trackerNav.token, "nav");
+  assert.equal(states[1].trackerNav.depth, 0);
 });
 
 test("page list highlights general comments for each page independently", () => {
