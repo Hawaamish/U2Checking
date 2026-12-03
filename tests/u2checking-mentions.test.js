@@ -553,7 +553,7 @@ test("notification sound plays from the beginning and reports playback failures"
 
 test("notification cards highlight the page number and show an escaped comment preview", () => {
   const elements = {
-    notificationBadge: {},
+    notificationBadge: { hidden: true, textContent: "" },
     notificationsBtn: { setAttribute() {} },
     notificationStatus: {},
     commentThread: { querySelectorAll: () => [] },
@@ -578,14 +578,21 @@ test("notification cards highlight the page number and show an escaped comment p
   });
   vm.runInContext(section("function renderNotifications(", "function hideNotifications("), context);
   context.renderNotifications();
+  assert.equal(elements.notificationBadge.hidden, false);
+  assert.equal(elements.notificationBadge.textContent, "1");
   assert.match(elements.notificationList.innerHTML, /class="notification-page">Page ص204<\/span>/);
   assert.match(elements.notificationList.innerHTML, /class="notification-comment">&lt;please review&gt;<\/span>/);
   context.notifications.push({ id: 2, page_id: "page-1", item_id: null, sender: "bob@example.com",
     kind: "mention", created_at: "2026-01-01", read_at: null, comment_preview: "General discussion" });
   context.renderNotifications();
+  assert.equal(elements.notificationBadge.hidden, false);
+  assert.equal(elements.notificationBadge.textContent, "2");
   assert.match(elements.notificationList.innerHTML, /notification-item unread page-discussion/);
   assert.match(elements.notificationList.innerHTML, />Page comment<\/span>/);
   assert.match(elements.notificationList.innerHTML, />Point comment<\/span>/);
+  context.notifications.forEach(notification => { notification.read_at = "2026-01-02T00:00:00Z"; });
+  context.renderNotifications();
+  assert.equal(elements.notificationBadge.hidden, true);
 });
 
 test("page comments stay separate from points and send replies with a null item", async () => {

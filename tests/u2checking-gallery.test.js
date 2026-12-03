@@ -193,14 +193,17 @@ test("mobile back keeps the root page in history instead of leaving the app", ()
 
 test("page list highlights general comments for each page independently", () => {
   const elements = {
-    ovT: {}, ovB: { style: {} }, q: { value: "" }, plist: {},
+    ovT: {}, ovB: { style: {} }, q: { value: "" }, plist: { querySelectorAll: () => [] },
     galleryM: { classList: { contains: () => false } },
   };
   const pages = [{ id: "1", label: "Page 1", image_path: "page.webp" }, { id: "2", label: "Page 2" }];
   const context = vm.createContext({
-    $: id => elements[id], patchMarkup, pages, cur: "1", pageCommentCounts: new Map([["2", 2]]),
-    pageCommentCountsError: false, matchingPages: () => pages, stat: () => ({ d: 0, n: 0, pc: 0 }),
-    esc: value => String(value), commentIcon: "<svg></svg>",
+    $: id => elements[id], patchMarkup, pages, projectPages: () => pages, cur: "1", pageCommentCounts: new Map([["2", 2]]),
+    pageCommentCountsError: false, matchingPages: () => pages, groupPages: (list, render) => list.map(render),
+    stat: () => ({ d: 0, n: 0, pc: 0 }),
+    isMentionSearch: () => false, esc: value => String(value), commentIcon: "<svg></svg>",
+    pageThreadKey: id => "page:" + id, mClass: () => "", mAttr: () => "", mText: () => "",
+    pinned: new Set(), pdots: () => "", railBadge: () => "", commentLabel: () => "Page comments",
   });
   vm.runInContext(section("function renderList(", "function renderGallery("), context);
   context.renderList();
