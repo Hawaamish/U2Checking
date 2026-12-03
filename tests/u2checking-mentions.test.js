@@ -301,6 +301,66 @@ test("unread mention markers stay on the matching point or page discussion", () 
   assert.equal(context.mAttr("page:p1"), "");
 });
 
+test("revealing a selected page scrolls to it and respects reduced motion", () => {
+  const calls = [], classes = [];
+  const row = {
+    dataset: { pageRow: "p1" }, offsetWidth: 100,
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => ({ top: 300, bottom: 340 }),
+    classList: { remove: value => classes.push(["remove", value]), add: value => classes.push(["add", value]) },
+  };
+  const list = {
+    scrollTop: 0, clientTop: 0, clientHeight: 100, scrollHeight: 1000,
+    getBoundingClientRect: () => ({ top: 100 }),
+    querySelectorAll: () => [row],
+    scrollTo: options => calls.push(options),
+  };
+  const context = vm.createContext({
+    $: () => list,
+    window: { matchMedia: () => ({ matches: false }) },
+  });
+  vm.runInContext(section("function revealSelectedPage(", "function renderGallery("), context);
+  context.revealSelectedPage("p1");
+  assert.equal(calls[0].behavior, "smooth");
+  assert.equal(calls[0].top, 170);
+  assert.deepEqual(classes, [["remove", "notification-focus"], ["add", "notification-focus"]]);
+
+  context.window.matchMedia = () => ({ matches: true });
+  context.revealSelectedPage("p1");
+  assert.equal(calls[1].behavior, "auto");
+});
+
+test("@me search lists each direct mention and opens the selected comment", () => {
+  const opened = [], elements = { plist: {}, q: {} };
+  const context = vm.createContext({
+    notificationsReady: true, notificationsError: "",
+    notifications: [
+      { id: "n1", note_id: "c1", page_id: "p1", item_id: "i1", sender: "alice@example.com", kind: "mention", read_at: null, comment_preview: "Please review" },
+      { id: "n2", note_id: "c2", page_id: "p2", item_id: null, sender: "bob@example.com", kind: "mention", read_at: "read", comment_preview: "Already seen" },
+      { id: "n3", note_id: "c3", page_id: "p1", item_id: "i1", sender: "carol@example.com", kind: "reply", read_at: null, comment_preview: "Reply only" },
+    ],
+    pages: [{ id: "p1", label: "Page 1" }, { id: "p2", label: "Page 2" }],
+    sameId: (a, b) => String(a) === String(b), nm: email => email,
+    esc: value => String(value), renderMentionText: value => value,
+    projectPages: () => [], stat() {}, $: id => elements[id], patchMarkup: (_element, html) => { elements.plist.html = html; },
+    openNotification: id => opened.push(id), selectPage() {}, hydrate() {},
+  });
+  vm.runInContext(section("function isMentionSearch(", "function renderGallery("), context);
+  vm.runInContext(section('$("plist").onclick=', '$("q").oninput='), context);
+
+  assert.equal(context.isMentionSearch(" @ME "), true);
+  const results = context.mentionSearchMarkup();
+  assert.match(results, /data-notification="n1"/);
+  assert.match(results, /Page 1/);
+  assert.match(results, /data-notification="n2"/);
+  assert.doesNotMatch(results, /n3|Reply only/);
+  assert.equal((results.match(/class="mention-search-result/g) || []).length, 2);
+
+  const button = { dataset: { notification: "n1" }, closest: selector => selector === "[data-notification]" ? button : null };
+  elements.plist.onclick({ target: button });
+  assert.deepEqual(opened, ["n1"]);
+});
+
 test("opening a mentioned comment clears its marker and highlights that message", async () => {
   const updated = [], highlighted = [];
   const target = {
@@ -559,20 +619,27 @@ test("page comments stay separate from points and send replies with a null item"
 
 test("opening a page-comment notification navigates to its discussion", async () => {
   const opened = [], target = { classList: { add: name => opened.push(name) }, scrollIntoView: () => {} };
+  const search = { value: "another page" }, saved = [];
   const elements = {
     notificationsM: { classList: { contains: () => false } },
     commentThread: { querySelectorAll: () => [{ ...target, dataset: { note: "n1" } }] },
+    q: search, main: { classList: { remove() {}, add() {} }, offsetWidth: 0 },
   };
   const context = vm.createContext({
     notifications: [{ id: 1, page_id: "p1", item_id: null, note_id: "n1", read_at: "already read" }],
-    commentItem: null, pages: [{ id: "p1" }], itemsById: new Map(), cur: null, filter: "all",
+    commentItem: null, pages: [{ id: "p1" }], itemsById: new Map(), cur: null, filter: "open", currentProject: null,
     notes: [{ id: "n1", item_id: null }], mobile: { matches: false },
     $: id => elements[id], loadAll: async () => { throw new Error("unnecessary reload"); },
     loadNotes: async () => {}, draw() {}, openComments: id => opened.push(id),
+    localStorage: { setItem: (...args) => saved.push(args) },
+    revealSelectedPage: id => opened.push("reveal:" + id),
     toast: message => { throw new Error(message); },
   });
   vm.runInContext(section("const pageThreadKey=", "function commentLabel("), context);
   vm.runInContext(section("async function openNotification(", "async function hydrate("), context);
   await context.openNotification(1);
-  assert.deepEqual(opened, ["page:p1", "notification-target"]);
+  assert.deepEqual(opened, ["reveal:p1", "page:p1", "notification-target"]);
+  assert.equal(search.value, "");
+  assert.equal(context.cur, "p1");
+  assert.deepEqual(saved, [["tracker-last-page:null", "p1"]]);
 });

@@ -86,9 +86,16 @@ aside,.main{min-width:0}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--soft));transition:width .3s}
 input[type=search],input[type=text],input[type=email],input[type=password],textarea,select{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:7px 10px;font:inherit}
 .plist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.mention-search-result{display:grid;gap:4px;width:100%;padding:10px 12px;text-align:start;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer}
+.mention-search-result:hover,.mention-search-result:focus-visible{border-color:var(--acc)}
+.mention-search-result.unread{border-color:var(--amber);background:var(--note)}
+.mention-search-result small,.mention-search-preview{color:var(--mute)}
+.mention-search-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:13px}
 .pi{display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;width:100%;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
 .pi:hover{transform:translateY(-1px);border-color:var(--acc)}
 .pi.on{background:var(--acc2);border-color:var(--acc);box-shadow:0 0 0 2px var(--acc2)}
+.pi.notification-focus{animation:notification-page-focus 1s ease-out}
+@keyframes notification-page-focus{0%,35%{box-shadow:0 0 0 4px var(--amber)}100%{box-shadow:0 0 0 2px var(--acc2)}}
 .pi-select{display:flex;gap:10px;align-items:center;flex:1;min-width:0;text-align:left;border:0;padding:0;background:transparent}
 .pi-select:focus-visible,.page-comment-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pi .nm{font-weight:700}.pi small{color:var(--mute)}.pi-select>span{flex:1;min-width:0}
@@ -544,7 +551,7 @@ button.ib.mentioned::after,button.page-comment-btn.mentioned::after{content:attr
   <button class="rail-tab" id="railBtn" type="button" aria-label="Collapse page list" title="Collapse page list (Ctrl+\)">«</button>
   <div class="overall"><b id="ovT">0 of 0 points done</b><div class="bar"><i id="ovB" style="width:0"></i></div></div>
   <div class="page-nav-head"><strong>Pages</strong><button class="btn" id="galleryBtn" aria-haspopup="dialog">▦ Gallery</button></div>
-  <input type="search" id="q" placeholder="Search pages or points…">
+  <input type="search" id="q" placeholder="Search pages, points, or @me">
   <div id="pageFilters" role="group" aria-label="Filter pages"><button class="chip" type="button" data-pf="pending" aria-pressed="false">Pending</button><button class="chip" type="button" data-pf="completed" aria-pressed="false">Completed</button></div>
   <div class="plist" id="plist"></div>
  </aside>
@@ -751,10 +758,10 @@ window.addEventListener("popstate",e=>{
 function showMobileDetail(id){
  if(!mobile.matches)return;
  const show=()=>{cur=id;document.body.classList.add("mobile-detail");window.scrollTo(0,0);publishPresence()};
- const hide=()=>{document.body.classList.remove("mobile-detail");window.scrollTo(0,0);publishPresence()};
+ const hide=()=>{document.body.classList.remove("mobile-detail");window.scrollTo(0,0);publishPresence();revealSelectedPage(cur)};
  show();pushMobileLayer("detail",hide,()=>{show();loadNotes().then(()=>draw(true)).catch(er=>toast("Couldn’t load comments: "+er.message))});
 }
-function backToPages(){closeMobileLayer("detail",()=>{document.body.classList.remove("mobile-detail");publishPresence()})}
+function backToPages(){closeMobileLayer("detail",()=>{document.body.classList.remove("mobile-detail");publishPresence();revealSelectedPage(cur)})}
 
 /* ---------- menu ---------- */
 function setSideOpen(open){
@@ -796,6 +803,7 @@ async function enter(u){
   if(mobile.matches&&refreshView.mobileDetail&&cur)showMobileDetail(cur);
   $("main").scrollTop=refreshView.mainScroll;$("plist").scrollTop=refreshView.listScroll;window.scrollTo(0,refreshView.windowScroll)
  }
+ revealSelectedPage(cur,false);
  signedOut=false;connectLive();
 }
 /* realtime connection that heals itself */
@@ -1248,6 +1256,7 @@ function renderNotifications(){
  else if(Notification.permission==="denied"){permission.disabled=true;permission.textContent="Browser alerts blocked in browser settings"}
  else{permission.disabled=false;permission.textContent="Enable browser alerts"}
  patchMarkup($("notificationList"),notifMarkup());
+ const search=$("q");if(search&&isMentionSearch(search.value))renderList();
 }
 function hideNotifications(){$("notificationsM").classList.remove("show");$("notificationsBtn").focus()}
 function showNotifications(){
@@ -1274,10 +1283,12 @@ async function openNotification(id){
  const page=pages.find(p=>String(p.id)===notification.page_id),item=itemsById.get(notification.item_id);
  if(!page||(notification.item_id!==null&&(!item||String(item.page_id)!==notification.page_id))){toast("This comment is no longer available");return}
  const open=async()=>{
-  cur=page.id;filter="all";await loadNotes();
+  cur=page.id;filter="all";$("q").value="";await loadNotes();
   if(!notes.some(n=>String(n.id)===String(notification.note_id)&&n.item_id===notification.item_id)){toast("This comment is no longer available");return}
   if(mobile.matches)showMobileDetail(page.id);
-  draw(true);openComments(notification.item_id===null?pageThreadKey(page.id):item.id);
+  draw(true);try{localStorage.setItem("tracker-last-page:"+currentProject,String(page.id))}catch{}
+  revealSelectedPage(page.id);const main=$("main");main.classList.remove("page-enter");void main.offsetWidth;main.classList.add("page-enter");
+  openComments(notification.item_id===null?pageThreadKey(page.id):item.id);
   const target=[...$("commentThread").querySelectorAll("[data-note]")].find(el=>el.dataset.note===String(notification.note_id));
   if(target){target.classList.add("notification-target");target.scrollIntoView({block:"nearest"})}
   if(!notification.read_at){
@@ -2178,16 +2189,47 @@ function matchingPages(query){
  const q=query.toLowerCase();
  return projectPages().filter(p=>!q||(p.label||"").toLowerCase().includes(q)||its(p.id).some(i=>i.text.toLowerCase().includes(q)));
 }
+function isMentionSearch(query){return String(query).trim().toLowerCase()==="@me"}
+function mentionSearchMarkup(){
+ if(!notificationsReady)return '<div class="empty">'+esc(notificationsError||"Loading mentions…")+'</div>';
+ const matches=notifications.filter(n=>n.kind==="mention"&&n.note_id!=null);
+ if(!matches.length)return '<div class="empty">No comments mention you</div>';
+ return matches.map(n=>{
+  const page=pages.find(p=>sameId(p.id,n.page_id));
+  const scope=n.item_id==null?"Page discussion":"Point comment";
+  return '<button class="mention-search-result'+(n.read_at?"":" unread")+'" type="button" data-notification="'+esc(n.id)+'">'+
+   '<strong>'+esc(nm(n.sender))+' mentioned you</strong><small>'+esc(page?.label||"Page")+' · '+scope+'</small>'+
+   '<span class="mention-search-preview" dir="auto">'+renderMentionText(String(n.comment_preview||"Comment unavailable"))+'</span></button>';
+ }).join("");
+}
 function renderList(){
  let D=0,N=0;projectPages().forEach(p=>{const s=stat(p);D+=s.d;N+=s.n});
  $("ovT").textContent=D+" of "+N+" points done";$("ovB").style.width=(N?D/N*100:0)+"%";
- const L=matchingPages($("q").value);
+ const query=$("q").value;
+ if(isMentionSearch(query)){
+  patchMarkup($("plist"),mentionSearchMarkup());
+  if($("galleryM").classList.contains("show"))renderGallery();
+  return;
+ }
+ const L=matchingPages(query);
  patchMarkup($("plist"),groupPages(L,p=>{const s=stat(p),count=pageCommentCounts?.get(p.id)||0;
   const label="Page comments for "+(p.label||"Untitled")+(pageCommentCounts?(count?" ("+count+" comment"+(count===1?"":"s")+")":" (no comments)"):(pageCommentCountsError?" (status unavailable)":" (loading)"));
   return '<div class="pi'+(p.id===cur?" on":"")+'" style="--pc:'+s.pc+'" title="'+esc((p.label||"Untitled")+" — "+s.d+"/"+s.n+" done")+'" data-page-row="'+esc(p.id)+'">'+railBadge(s)+'<button class="pi-select" data-id="'+esc(p.id)+'"'+(p.id===cur?' aria-current="page"':'')+'>'+
   '<span><span class="nm" dir="auto">'+esc(p.label||"Untitled")+'</span>'+pdots(p.id)+'<br><small>'+s.d+'/'+s.n+' done'+(s.n&&s.d===s.n?" ✓":"")+'</small><span class="bar"><i style="width:'+s.pc+'%"></i></span></span></button>'+
   '<button class="pin-btn'+(pinned.has(String(p.id))?" on":"")+'" data-pin="'+esc(p.id)+'" aria-pressed="'+pinned.has(String(p.id))+'" aria-label="Pin page" title="Pin page">'+(pinned.has(String(p.id))?"★":"☆")+'</button><button class="page-comment-btn'+(count?" has":"")+mClass(pageThreadKey(p.id))+'" data-page-comments="'+esc(p.id)+'"'+mAttr(pageThreadKey(p.id))+' aria-label="'+esc(label+mText(pageThreadKey(p.id)))+'" title="'+esc(label)+'">'+commentIcon+(count?' <span>'+count+'</span>':"")+'</button></div>'}).join("")||'<div class="empty">No pages yet</div>');
  if($("galleryM").classList.contains("show"))renderGallery();
+}
+function revealSelectedPage(id,animate=true){
+ const list=$("plist"),row=[...list.querySelectorAll("[data-page-row]")].find(node=>String(node.dataset.pageRow)===String(id));
+ if(!row||!row.getClientRects().length)return;
+ const bounds=list.getBoundingClientRect(),rowBounds=row.getBoundingClientRect(),top=bounds.top+list.clientTop;
+ const delta=(rowBounds.top+rowBounds.bottom)/2-(top+list.clientHeight/2);
+ const maxScroll=Math.max(0,list.scrollHeight-list.clientHeight);
+ const scrollTop=Math.max(0,Math.min(maxScroll,list.scrollTop+delta));
+ if(Math.abs(scrollTop-list.scrollTop)>1){
+  list.scrollTo({top:Math.max(0,scrollTop),behavior:animate&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"auto"});
+ }
+ row.classList.remove("notification-focus");void row.offsetWidth;row.classList.add("notification-focus");
 }
 function renderGallery(){
  const list=matchingPages($("gallerySearch").value);
@@ -2396,8 +2438,9 @@ async function selectPage(id){
  await loadNotes();if(cur===id)draw(true);
 }
 $("plist").onclick=e=>{
- const comments=e.target.closest("[data-page-comments]"),page=e.target.closest("[data-id]");
- if(comments){
+ const mention=e.target.closest("[data-notification]"),comments=e.target.closest("[data-page-comments]"),page=e.target.closest("[data-id]");
+ if(mention)openNotification(mention.dataset.notification);
+ else if(comments){
   const id=comments.dataset.pageComments;
   selectPage(id).then(()=>{if(cur===id)openComments(pageThreadKey(id))}).catch(er=>toast("Couldn’t open page comments: "+er.message));
  }else if(page)selectPage(page.dataset.id).catch(er=>toast("Couldn’t open page: "+er.message));
@@ -3186,8 +3229,11 @@ for(const [id,event] of [["main","onclick"],["main","onchange"],["main","onkeydo
  selectPage=async function(id){
   const pg=pages.find(p=>p.id===id);if(pg&&pg.project_id&&pg.project_id!==currentProject)setProject(pg.project_id,{select:false});
   const r=await baseSelect.apply(this,arguments);
-  try{localStorage.setItem("tracker-last-page:"+currentProject,String(id))}catch{}
-  const m=$("main");m.classList.remove("page-enter");void m.offsetWidth;m.classList.add("page-enter");
+  if(cur===id){
+   try{localStorage.setItem("tracker-last-page:"+currentProject,String(id))}catch{}
+   revealSelectedPage(id);
+   const m=$("main");m.classList.remove("page-enter");void m.offsetWidth;m.classList.add("page-enter");
+  }
   return r;
  };
  function goNextOpen(){
@@ -3449,7 +3495,7 @@ async function loadProjects(){
  const baseON=openNotification;
  openNotification=async function(id){
   const n=notifications.find(x=>String(x.id)===String(id)),pg=n&&pages.find(p=>String(p.id)===n.page_id);
-  if(pg&&pg.project_id&&pg.project_id!==currentProject)setProject(pg.project_id,{select:false});
+  if(pg&&(pg.project_id||null)!==currentProject)setProject(pg.project_id||null,{select:false});
   return baseON.apply(this,arguments);
  };
  // switcher menu

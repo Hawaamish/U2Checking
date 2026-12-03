@@ -51,8 +51,10 @@ original comment leaves the reply visible, labeled as a reply to a deleted
 comment.
 
 The recipient sees an unread badge and can open the notification to jump to
-the comment. Notifications are saved in Supabase, so notifications received while
-away appear on the next sign-in and read status follows the account across
+the comment. The tracker selects and smoothly scrolls the page into view,
+clearing any page search so the selected page stays visible. Notifications are
+saved in Supabase, so notifications received while away appear on the next
+sign-in and read status follows the account across
 devices. If Realtime is interrupted, the tracker also refreshes notifications
 when it reconnects and through fallback polling. Visible tabs reconcile after
 five minutes without a successful sync, checked every 30 seconds; returning to
@@ -64,6 +66,8 @@ explicit mention is reported so an admin can check the database setup.
 An unread mention also marks the matching comment icon without changing the
 layout. Opening that comment clears the marker and highlights the mentioned
 message in the thread.
+Type `@me` in the page search box to list all comments that explicitly mention
+you. Select a result to open the comment.
 
 Live changes preserve the reader's position and unsaved checklist text where
 possible. If two members edit the same point, the latest saved text wins;
