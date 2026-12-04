@@ -2489,6 +2489,9 @@ function attachmentImage(f){
 function canReplyToComment(note){
  return !!note.author&&String(note.author).toLowerCase()!==String(me||"").toLowerCase();
 }
+function canEditItem(item){
+ return !!item&&(isAdmin||!!item.created_by&&String(item.created_by).toLowerCase()===String(me||"").toLowerCase());
+}
 function replyDescription(note,thread){
  const original=thread.find(n=>String(n.id)===String(note.reply_to));
  return original?"Reply to "+nm(original.author):"Reply to a deleted comment";
@@ -2510,8 +2513,9 @@ function renderMain(){
  '<div class="split'+(imageExpanded?" image-expanded":"")+(editing?" annotating":"")+'" data-page="'+esc(p.id)+'">'+(p.image_path?'<div><button class="image-toggle" id="shotToggle" type="button" aria-expanded="'+imageExpanded+'" aria-label="'+(editing?"Page image drawing area":imageExpanded?"Close enlarged image view":"Enlarge page image")+'"><img class="shot" data-p="'+esc(p.image_path)+'" alt=""><svg id="zoomAnnotationCanvas" class="annotation-overlay'+(editing?" annotation-drawing":"")+'" viewBox="0 0 10000 10000" preserveAspectRatio="none" '+(editing?'aria-label="Drawing area"':'aria-hidden="true"')+'>'+(editing?annotationEdit.otherMarkup+strokeMarkup(annotationEdit.strokes,annotationEdit.color):annotationMarkup(p))+'</svg></button></div>':'<div class="empty">No image</div>')+
  '<div><div class="chips">'+["all","open","done"].map(f=>'<button class="chip'+(filter===f?" on":"")+'" data-f="'+f+'">'+f[0].toUpperCase()+f.slice(1)+'</button>').join("")+'</div><div data-item-list>'+
  (list.map(({it,i})=>{const c=counts.get(it.id)||0,owner=it.created_by?nm(it.created_by):"";
-  return '<div class="it'+(it.done?" done":"")+(owner?" authored":"")+'"'+(owner?' style="--owner-color:'+memberColor(it.created_by)+'"':'')+' data-item-row="'+esc(it.id)+'"><div class="ir"><button class="drag-handle" type="button" data-drag="'+esc(it.id)+'" aria-label="Reorder point '+(i+1)+(owner?" added by "+esc(owner):"")+'" title="'+(owner?"Drag to reorder; added by "+esc(owner)+"; use arrow keys to move":"Drag to reorder; use arrow keys to move")+'"'+(filter!=="all"||A.length<2||reorderSaving?" disabled":"")+'>⠿</button><span class="n">'+(i+1)+'</span><input type="checkbox" data-c="'+it.id+'" aria-label="Mark point '+(i+1)+' as checked"'+(it.done?" checked":"")+(pendingChecks.has(it.id)?" disabled":"")+'><textarea rows="1" dir="auto"'+(hasFmt(it.text)?' class="has-fmt"':'')+' data-t="'+it.id+'">'+esc(it.text)+'</textarea>'+(hasFmt(it.text)?'<div class="rich" dir="auto" aria-hidden="true">'+fmtLive(esc(it.text))+"\u200b"+'</div>':'')+
-  '<button class="ib'+(c?" has":"")+mClass(it.id)+'" data-th="'+it.id+'" data-count="'+c+'"'+mAttr(it.id)+' title="Open comments" aria-label="'+commentLabel(i+1,c)+mText(it.id)+'">'+commentIcon+(c?" "+c:"")+'</button><button class="ib" data-x="'+it.id+'" title="Remove">×</button></div>'+
+   const editable=canEditItem(it);
+   return '<div class="it'+(it.done?" done":"")+(owner?" authored":"")+'"'+(owner?' style="--owner-color:'+memberColor(it.created_by)+'"':'')+' data-item-row="'+esc(it.id)+'"><div class="ir"><button class="drag-handle" type="button" data-drag="'+esc(it.id)+'" aria-label="Reorder point '+(i+1)+(owner?" added by "+esc(owner):"")+'" title="'+(owner?"Drag to reorder; added by "+esc(owner)+"; use arrow keys to move":"Drag to reorder; use arrow keys to move")+'"'+(filter!=="all"||A.length<2||reorderSaving?" disabled":"")+'>⠿</button><span class="n">'+(i+1)+'</span><input type="checkbox" data-c="'+it.id+'" aria-label="Mark point '+(i+1)+' as checked"'+(it.done?" checked":"")+(pendingChecks.has(it.id)?" disabled":"")+'><textarea rows="1" dir="auto"'+(hasFmt(it.text)?' class="has-fmt"':'')+' data-t="'+it.id+'"'+(editable?"":" readonly")+'>'+esc(it.text)+'</textarea>'+(hasFmt(it.text)?'<div class="rich" dir="auto" aria-hidden="true">'+fmtLive(esc(it.text))+"\u200b"+'</div>':'')+
+   '<button class="ib'+(c?" has":"")+mClass(it.id)+'" data-th="'+it.id+'" data-count="'+c+'"'+mAttr(it.id)+' title="Open comments" aria-label="'+commentLabel(i+1,c)+mText(it.id)+'">'+commentIcon+(c?" "+c:"")+'</button>'+(editable?'<button class="ib" data-x="'+it.id+'" title="Remove">×</button>':'')+'</div>'+
   '<div class="by">'+esc(checkStatus(it))+'</div></div>'}).join("")||'<div class="empty">Nothing here</div>')+
  '</div><div class="add"><input type="text" id="newIt" dir="auto" placeholder="New point"><button class="btn" id="newBtn">Add</button></div></div>'+(p.image_path?'<div class="annotation-view-tools" role="group" aria-label="Annotation tools">'+zoomTools+'</div>':'')+'<button class="btn image-view-close" id="imageViewClose" type="button" aria-label="Close enlarged image and checklist">✕</button></div></div>');
  const fields=[...m.querySelectorAll("textarea[data-t]")];
@@ -2633,7 +2637,7 @@ $("main").onclick=async e=>{
  const p=P();if(!p)return;
  try{
  if(d.f){filter=d.f;draw(true);return}
- if(d.x&&confirm("Remove this point and its notes?")){const ns=notes.filter(n=>n.item_id===d.x);const{error}=await sb.from("items").delete().eq("id",d.x);if(error)throw error;scheduleSync({table:"items",eventType:"DELETE",old:{id:d.x}});await rmFiles(notePaths(ns));return}
+ if(d.x){const it=itemsById.get(d.x);if(!canEditItem(it)){toast("Only the point creator or an admin can edit this point");return}if(confirm("Remove this point and its notes?")){const ns=notes.filter(n=>n.item_id===d.x);const{error}=await sb.from("items").delete().eq("id",d.x);if(error)throw error;scheduleSync({table:"items",eventType:"DELETE",old:{id:d.x}});await rmFiles(notePaths(ns));return}}
  if(d.th){openComments(d.th);return}
  if(t.id==="bAnnotate"||t.id==="zoomAnnotate"){await openAnnotation(p,t.id==="zoomAnnotate");return}
  if(t.id==="zoomAnnotationEraser"){toggleAnnotationEraser();return}
@@ -2668,7 +2672,7 @@ $("main").onclick=async e=>{
 };
 $("main").onchange=async e=>{const d=e.target.dataset;try{
  if(d.c){await saveCheck(d.c,e.target.checked);return}
- if(d.t){const{error}=await sb.from("items").update({text:e.target.value}).eq("id",d.t);if(error)throw error}}catch(er){fail(er)}};
+ if(d.t){const it=itemsById.get(d.t);if(!canEditItem(it)){toast("Only the point creator or an admin can edit this point");draw();return}const{error}=await sb.from("items").update({text:e.target.value}).eq("id",d.t);if(error)throw error}}catch(er){fail(er)}};
 async function saveCheck(id,checked){
  const it=itemsById.get(id);if(!it||pendingChecks.has(id))return;
  const previous={done:it.done,done_by:it.done_by,done_at:it.done_at};

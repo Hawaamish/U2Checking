@@ -20,7 +20,11 @@ To show who added each checklist point, run
 [`supabase/tracker-item-authorship.sql`](supabase/tracker-item-authorship.sql)
 in the Supabase SQL editor. New points get a subtle tint in their creator's
 assigned member color, and hovering over the reorder grip shows the creator's
-name. Existing points remain neutral because their creator is unknown.
+name. Point creators and admins can edit or remove a point; other members
+cannot change its text or remove it. All members can check and uncheck any
+point. Existing points with no recorded creator have text and removal
+restricted to admins. Re-run the script to install the database-side permission
+check as well as the UI restrictions.
 
 To enable or upgrade shared page annotations, run
 [`supabase/tracker-annotations.sql`](supabase/tracker-annotations.sql) in the

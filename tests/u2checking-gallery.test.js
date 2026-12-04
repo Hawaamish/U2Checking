@@ -95,6 +95,8 @@ test("page image fills the viewport without hiding checklist controls", async ()
   const renderContext = vm.createContext({
     $: () => rendered, patchMarkup, P: () => ({ id: pageId, label: "Page", image_path: "page.webp" }),
     its: () => [{ id: "item", text: "Point", done: false, created_by: "member@example.com" }], stat: () => ({ d: 0, n: 1, pc: 0 }),
+    me: "member@example.com", isAdmin: false,
+    canEditItem: item => renderContext.isAdmin || (!!item.created_by && item.created_by.toLowerCase() === renderContext.me.toLowerCase()),
     commentCounts: () => new Map(), filter: "all", pendingChecks: new Map(),
     commentIcon: "<svg></svg>", commentLabel: () => "Open comments", checkStatus: () => "",
     nm: () => "Member Name", memberColor: () => "#2166d1",
@@ -114,6 +116,24 @@ test("page image fills the viewport without hiding checklist controls", async ()
   assert.match(rendered.innerHTML, /class="image-toggle" id="shotToggle"[^>]*aria-expanded="false"/);
   assert.match(rendered.innerHTML, /<input type="checkbox" data-c=/);
   assert.match(rendered.innerHTML, /class="it authored" style="--owner-color:#2166d1" data-item-row="item"/);
+  assert.match(rendered.innerHTML, /<input type="checkbox" data-c="item"[^>]* aria-label="Mark point 1 as checked"/);
+  assert.match(rendered.innerHTML, /data-t="item">Point<\/textarea>/);
+  renderContext.its = () => [{ id: "other", text: "Another member's point", done: false, created_by: "other@example.com" }];
+  renderContext.renderMain();
+  assert.doesNotMatch(rendered.innerHTML, /data-c="other"[^>]* disabled/);
+  assert.match(rendered.innerHTML, /data-t="other" readonly>/);
+  assert.doesNotMatch(rendered.innerHTML, /data-x="other"/);
+  renderContext.isAdmin = true;
+  renderContext.renderMain();
+  assert.doesNotMatch(rendered.innerHTML, /data-c="other"[^>]* disabled/);
+  assert.match(rendered.innerHTML, /data-x="other"/);
+  renderContext.its = () => [{ id: "legacy", text: "Older point", done: false, created_by: null }];
+  renderContext.isAdmin = false;
+  renderContext.renderMain();
+  assert.doesNotMatch(rendered.innerHTML, /data-c="legacy"[^>]* disabled/);
+  assert.match(rendered.innerHTML, /data-t="legacy" readonly>/);
+  renderContext.its = () => [{ id: "item", text: "Point", done: false, created_by: "member@example.com" }];
+  renderContext.renderMain();
   assert.match(rendered.innerHTML, /title="Drag to reorder; added by Member Name; use arrow keys to move"/);
   assert.match(rendered.innerHTML, /class="ib[^"]*" data-th=/);
   assert.match(rendered.innerHTML, /<div class="split" data-page="page">[\s\S]*class="image-toggle"[\s\S]*type="checkbox"[\s\S]*data-th=/);

@@ -20,6 +20,7 @@ function tracker() {
     items: [item("i1")], itemsById: new Map(), pendingChecks: new Map(),
     pages: [page("page")], cur: "page", notes: [], notesFor: "page",
     members: [{ email: "me@example.com", name: "Me", role: "admin" }], me: "me@example.com", isAdmin: true,
+    canEditItem: item => !!item && (context.isAdmin || (!!item.created_by && item.created_by.toLowerCase() === context.me.toLowerCase())),
     notifications: [], notificationsReady: true,
     pageCommentCounts: new Map(), pageCommentIds: new Map(),
     pageColumns: "id,label,image_path,sort_order",
@@ -227,8 +228,10 @@ test("an insert response cannot resurrect a row deleted after its realtime echo"
   assert.equal(c.pendingWrites.size, 0);
 });
 
-test("a successful checkbox save uses its returned row without reloading items", async () => {
+test("a member can check another member's point without reloading items", async () => {
   const { context: c, calls } = tracker();
+  c.isAdmin = false;
+  c.itemsById.get("i1").created_by = "creator@example.com";
   c.refreshChecks = () => {};
   c.updateItem = (row, fields) => Object.assign(row, fields);
   c.sb = { from: () => ({ update: fields => ({ eq: () => ({ select: () => ({
